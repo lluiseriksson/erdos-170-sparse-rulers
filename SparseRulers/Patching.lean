@@ -222,7 +222,7 @@ theorem fold_cyclic_coord
           have hd : d' = h * (d' / h) + d' % h := by
             rw [mul_comm h]; exact (Nat.div_add_mod' d' h).symm
           rw [hj] at hq
-          rw [hd, hq]
+          rw [← hq, ← hd]
         · rfl
       calc E1.card ≤ (((Finset.range v ×ˢ Finset.range h) ×ˢ (Finset.univ : Finset G')).image f1).card :=
             Finset.card_le_card hsub
@@ -251,7 +251,7 @@ theorem fold_cyclic_coord
             rw [← Nat.div_div_eq_div_mul, mul_comm v]; exact (Nat.div_add_mod' (d' / h) v).symm
           have hd : d' = h * (d' / h) + d' % h := by
             rw [mul_comm h]; exact (Nat.div_add_mod' d' h).symm
-          rw [hd, hq]
+          rw [← hq, ← hd]
         · rfl
       have hBadR_card : BadR.card = v - Good.card := by
         have hsubG : Good ⊆ Finset.range v := fun r hr => Finset.mem_range.mpr (hGood_lt r hr)
@@ -371,6 +371,7 @@ theorem patch_exceptional_distances
         _ = v * (x + 1) := by ring
         _ ≤ v * n' := Nat.mul_le_mul_left v h1
         _ = n' * v := by ring
+    dsimp only
     omega
   -- Bad bands: terminal band n' - 1, plus every band t < n' where t ∈ E' or t + 1 ∈ E'
   let BadBands : Finset ℕ :=
