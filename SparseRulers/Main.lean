@@ -186,7 +186,7 @@ theorem restricted_rulers_73_25 :
   haveI : Fact q.Prime := ⟨hq_prime⟩
   haveI : Fact p.Prime := ⟨hp_prime⟩
   -- Step 2: Obtain the labeled parabola + hyperplane-cover set from Section 2
-  obtain ⟨n0, h, S0, E0, hn0_ge, hh_pos, hS0_lt, hE0_cov, hσ0, hδ0⟩ :=
+  obtain ⟨n0, h, S0, E0, hn0_ge, _hh_pos, hS0_lt, hE0_cov, hσ0, hδ0⟩ :=
     parabola_labeled_set q p hq_ge hp_ge
   -- Step 3: Reassociate ZMod p × (ZMod 2 × (Fin (2 * h) → ZMod q)) ≃+ (ZMod p × ZMod 2) × (Fin (2 * h) → ZMod q)
   let eAssoc : (ZMod p × ZMod 2 × (Fin (2 * h) → ZMod q)) ≃+
@@ -275,7 +275,6 @@ theorem restricted_rulers_73_25 :
         (1 + η) ^ (2 * h + 2) *
           ((Sa.card : ℝ) / Real.sqrt ((n0 : ℝ) * (Fintype.card ((ZMod p × ZMod 2) × (Fin (2 * h) → ZMod q)) : ℝ))) := by
       have h1η_nn : (0 : ℝ) ≤ 1 + η := by positivity
-      have h1η2_nn : (0 : ℝ) ≤ (1 + η) ^ 2 := by positivity
       have hstep3 : (S3.card : ℝ) / Real.sqrt ((n3 : ℝ) * (Fintype.card Unit : ℝ)) ≤
           (1 + η) * ((S2.card : ℝ) / Real.sqrt ((n2 : ℝ) * (Fintype.card (ZMod p) : ℝ))) := by
         rw [← hσ2u]; exact hσ3
