@@ -590,6 +590,8 @@ private lemma eligiblePos_IE_overlap (q p : ℕ) [Fact p.Prime]
     (hbnd _ (Finset.inter_subset_left.trans hEup_sub)).trans (Nat.mul_le_mul_right _ hI3)
   omega
 
+set_option diagnostics true in
+set_option diagnostics.threshold 5 in
 private lemma hextra_card_ge (q p d : ℕ) (hd_le : d + ellParam q ≤ nParam p) :
     ellParam q * bIndicator ((d / mParam p : ℕ) : ℤ) ≤
       ((JupSet p d).filter (fun j => j < ellParam q)).card := by
@@ -620,11 +622,11 @@ private lemma hparab_sum_eq (p d : ℕ) (hd_lt_n : d < nParam p) :
   refine Finset.sum_congr rfl fun j _ => ?_
   by_cases h1 : idxA * mParam p ≤ j + d ∧ j + d < nParam p
   · by_cases h2 : idxA * mParam p + d ≤ j
-    · rw [if_pos h1, if_pos h2, Nat.mul_add, mul_one]
-    · rw [if_pos h1, if_neg h2, add_zero, add_zero, mul_one]
+    · simp only [if_pos h1, if_pos h2, Nat.mul_add, mul_one]
+    · simp only [if_pos h1, if_neg h2, add_zero, mul_one]
   · by_cases h2 : idxA * mParam p + d ≤ j
-    · rw [if_neg h1, if_pos h2, zero_add, zero_add, mul_one]
-    · rw [if_neg h1, if_neg h2, add_zero, add_zero, mul_zero]
+    · simp only [if_neg h1, if_pos h2, zero_add, mul_one]
+    · simp only [if_neg h1, if_neg h2, add_zero, mul_zero]
 
 private lemma Eup_Edn_sum_lower (q p : ℕ) [NeZero p] (d : ℕ) (a : ZMod p)
     (hd_le : d + ellParam q ≤ nParam p) (hd_lt_n : d < nParam p) :
@@ -655,8 +657,8 @@ private lemma Eup_Edn_sum_lower (q p : ℕ) [NeZero p] (d : ℕ) (a : ZMod p)
     rw [mul_assoc (extraCoeff * mParam p)]
     exact Nat.mul_le_mul_left _ hextra_ge
   have hmul_p : ellParam q * ((mParam p - d % mParam p) * S 0 (d / mParam p) + (d % mParam p) * S 1 (d / mParam p)) =
-      ellParam q * (JupSet p d).sum (fun j => w (j / mParam p)) + ellParam q * (JdnSet p d).sum (fun j => w (j / mParam p)) := by
-    rw [← hparab, mul_add]
+      ellParam q * (JupSet p d).sum (fun j => w (j / mParam p)) + ellParam q * (JdnSet p d).sum (fun j => w (j / mParam p)) :=
+    (congrArg (ellParam q * ·) hparab.symm).trans (mul_add _ _ _)
   calc extraCoeff * mParam p * ellParam q * bIndicator ((d / mParam p : ℕ) : ℤ) +
         ellParam q * ((mParam p - d % mParam p) * S 0 (d / mParam p) + (d % mParam p) * S 1 (d / mParam p))
       = extraCoeff * mParam p * ellParam q * bIndicator ((d / mParam p : ℕ) : ℤ) +
