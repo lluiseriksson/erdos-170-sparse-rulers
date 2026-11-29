@@ -2,140 +2,295 @@
 
 \usepackage[utf8]{inputenc}
 \usepackage[T1]{fontenc}
+\usepackage{lmodern}
 \usepackage{amsmath,amssymb,amsthm,mathtools}
 \usepackage{booktabs}
-\usepackage{hyperref}
-\usepackage[margin=2.5cm]{geometry}
+\usepackage{array}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage[left=2.8cm,right=2.4cm,top=2.5cm,bottom=2.5cm]{geometry}
+\usepackage[hyphens]{url}
+\usepackage[colorlinks=true,linkcolor=blue!60!black,citecolor=blue!60!black,urlcolor=blue!60!black]{hyperref}
+\emergencystretch=1.5em
 
 \newtheorem{theorem}{Theorem}
 \newtheorem{proposition}[theorem]{Proposition}
 \newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
 \newtheorem{remark}[theorem]{Remark}
 
-\title{A Sharp Improvement and First Public Lean~4 Formalization for Erd\H{o}s Problem \#170: $25|A|^2 \le 73N$}
+\title{A Sharp Improvement and First Public Lean~4 Formalization for Erd\H{o}s Problem~\#170: $25|A|^2 \le 73N$}
 \author{Lluis Eriksson\\
 \small Independent Researcher, \"Ostersund, Sweden\\
 \small \texttt{editor@airr.science}}
-\date{November 29, 2026}
+\date{November 30, 2026}
 
 \begin{document}
 \maketitle
 
 \begin{abstract}
-A \emph{complete restricted sparse ruler} of span $N$ is a subset $A \subseteq \{0,1,\dots,N\}$ such that every integer $d \in \{1,\dots,N\}$ can be written as $d = x - y$ with $x,y \in A$. Let $F(N)$ denote the minimum cardinality of such a set, and set $c = \liminf_{N\to\infty} F(N)/\sqrt{N}$ (Erd\H{o}s Problem~\#170).
-For sixty-three years the best upper bound was Wichmann's $c^2 \le 3$ (1963), until an anonymous preprint (\texttt{ARR-2026-0M01J8552W9GAR5R}, November~2026) broke the $c^2 = 3$ barrier via parabolic baselines, finite-field hyperplane covers, and carry-free coordinate folding, proving $125|A|^2 \le 374N$ ($2.992$, asymptotically $2.991322\dots$) without releasing public formalization code.
+A \emph{complete restricted sparse ruler} (or \emph{restricted difference basis}) of span $N \in \mathbb{N}$ is a subset $A \subseteq \{0,1,\dots,N\}$ such that every integer $d \in \{1,\dots,N\}$ admits a representation $d = x - y$ with $x,y \in A$. Let $F(N)$ denote the minimum cardinality of such a set and set $c := \liminf_{N\to\infty} F(N)/\sqrt{N}$ (Erd\H{o}s Problem~\#170).
+For sixty-three years the best upper bound was Wichmann's $c^2 \le 3$ (1963), until an anonymous preprint (\texttt{ARR-2026-0M01J8552W9GAR5R}, November~2026, DOI \texttt{10.5281/zenodo.24646267}) broke the $c^2 = 3$ barrier via parabolic baselines, finite-field simultaneous hyperplane covers, and Ruzsa--Erd\H{o}s--G\'al carry-free coordinate folding, proving $125|A|^2 \le 374N$ ($374/125 = 2.992$, asymptotically $2.991322\dots$) without releasing public Lean~4 source code.
 
-In this note we optimize the geometric aspect ratio of the parabolic baseline and partner density to $(R,a) = (7/2, 5/4)$---the unique sharp regime satisfying exact baseline coverage $R - 2a = 1$---and construct an explicit $M=120$ ($420$-bin) exact integer linear-programming certificate improving the margin below $3$ by a factor of ten:
+In this work we optimize the continuous baseline/partner geometry to the sharp aspect ratio $(R,a) = (7/2, 5/4)$---lying on the exact threshold $R - 2a = 1$ for complete even-parity coverage by the parabolic baseline alone---and construct an explicit $M = 120$ ($420$-bin) exact integer linear-programming certificate improving the margin below $3$ by a factor of ten:
 \[
   25\,|A|^2 \le 73\,N \qquad\left(\frac{73}{25} = 2.920 < 3\right)
 \]
-for infinitely many $N$, with asymptotic bound $c^2 \le \frac{3269916340681}{1120000000000} \approx 2.91956816$ (and $2.91816333\dots$ at $M=240$).
-Furthermore, we provide the first public, independently compilable, end-to-end \textbf{Lean~4 + Mathlib} formalization of the complete theorem (\texttt{0 sorry}, \texttt{0 native\_decide}, standard foundational axioms only) at \url{https://github.com/lluiseriksson/erdos-170-sparse-rulers}.
+for infinitely many $N$, with exact asymptotic constant $c^2 \le 3269916340681/1120000000000 = 2.91956816\dots$ (and $2.91816333\dots$ from an unformalized $M=240$ refinement).
+Furthermore, we provide the first public, independently compilable, end-to-end \textbf{Lean~4 (\texttt{v4.31.0}) + Mathlib} formalization of the complete theorem (\texttt{0 sorry}, \texttt{0 admit}, \texttt{0 native\_decide}, \texttt{0 warnings}, standard axioms \texttt{[propext, Classical.choice, Quot.sound]} only) at \url{https://github.com/lluiseriksson/erdos-170-sparse-rulers} (tag \texttt{v1.0.0}).
 \end{abstract}
 
 \section{Introduction and Main Result}
 
-Erd\H{o}s Problem~\#170 asks for the asymptotic behaviour of
-\[
-  F(N) := \min\bigl\{|A| : A \subseteq \{0,1,\dots,N\},\; \{1,\dots,N\} \subseteq A - A\bigr\},
-  \qquad c := \liminf_{N\to\infty} \frac{F(N)}{\sqrt{N}}.
-\]
-Following classical lower bounds of R\'edei--R\'enyi and Leech ($c^2 \ge 2.434\dots$) and the longstanding upper bound $c^2 \le 3$ of Wichmann~\cite{Wichmann1963}, an anonymous paper deposited on AIRR.SCIENCE in November~2026~\cite{Anonymous2026} introduced a four-stage architecture---combining a parabolic baseline on $[n]\times \mathbb{Z}/p\mathbb{Z}$, weighted probabilistic partner sampling, simultaneous finite-field hyperplane covers over $\mathbb{F}_q^{2h}$, and Ruzsa--Erd\H{o}s--G\'al carry-free folding and patching---to prove the strict inequality $125|A|^2 \le 374N$ ($374/125 = 2.992$, asymptotically $2.991322\dots$).
+\begin{definition}[Complete Restricted Sparse Ruler]
+For $N \in \mathbb{N}$, a finite set $A \subseteq \{0,1,\dots,N\}$ is a \emph{complete restricted sparse ruler} of span $N$ if for every integer $d$ with $1 \le d \le N$ there exist $x,y \in A$ such that $y + d = x$. Let
+\begin{align*}
+  F(N) &:= \min\bigl\{|A| : A \subseteq \{0,1,\dots,N\}\text{ is a complete restricted sparse ruler}\bigr\}, \\
+  c &:= \liminf_{N\to\infty} \frac{F(N)}{\sqrt{N}}.
+\end{align*}
+\end{definition}
 
-The construction in~\cite{Anonymous2026} fixed the aspect ratio $(R,a) = (3,1)$ and discretized the partner density into $M = 4$ coarse bins per unit interval ($12$ bins total), paying both a suboptimal aspect-ratio penalty and substantial discretization loss. Moreover, the accompanying repository did not release Lean~4 source code.
+Erd\H{o}s Problem~\#170 asks for the exact asymptotic constant $c$, or equivalently $c^2 = \liminf_{N\to\infty} F(N)^2/N$. Classical lower bounds due to R\'edei--R\'enyi~\cite{RedeiRenyi1949} and Leech~\cite{Leech1956} give $c^2 \ge 2.434\dots$, while on the upper-bound side Wichmann's explicit block construction~\cite{Wichmann1963} stood at $c^2 \le 3$ for sixty-three years (see also Golay~\cite{Golay1972} and Erd\H{o}s--G\'al~\cite{ErdosGal1948}).
 
-\begin{theorem}[Main Theorem]\label{thm:main}
-For every $L \in \mathbb{N}$ there exist $N > L$ and a complete restricted sparse ruler $A \subseteq \{0,1,\dots,N\}$ such that
+In November~2026, an anonymous preprint deposited on AIRR.SCIENCE~\cite{Anonymous2026} introduced a four-stage probabilistic-algebraic construction that broke Wichmann's $c^2 = 3$ barrier:
+\begin{enumerate}
+  \item a lifted Erd\H{o}s--Tur\'an parabolic baseline $B \subseteq [n]\times \mathbb{Z}/p\mathbb{Z}$ together with an LP-weighted partner distribution;
+  \item finite-space probabilistic sampling yielding $(q+1)$-matchings of witnesses for almost all interior targets;
+  \item a finite-field simultaneous hyperplane cover over $\mathbb{F}_q^{2h}$ separating baseline and partner marks by parity ($\mathbb{Z}/2\mathbb{Z}$); and
+  \item iterated Ruzsa carry-free cyclic coordinate folding followed by Erd\H{o}s--G\'al exceptional-band patching.
+\end{enumerate}
+The construction in~\cite{Anonymous2026} fixed the aspect ratio $(R,a) = (3,1)$ and used $M = 4$ coarse bins per unit interval ($12$ bins total), proving $125|A|^2 \le 374N$ ($374/125 = 2.992$, asymptotically $2.991322\dots$). However, $(R,a) = (3,1)$ incurs both a geometric aspect-ratio penalty and substantial $M=4$ discretization loss, and the accompanying repository did not release Lean~4 source code.
+
+In this note we make two contributions:
+\begin{itemize}
+  \item \textbf{Tenfold improvement in the margin below $3$:} Optimizing over the sharp baseline-coverage locus $R - 2a = 1$ locates $(R,a) = (7/2, 5/4)$, where an exact $M=120$ ($420$-bin) integer LP certificate improves the proven bound from $374/125 = 2.992$ to $73/25 = 2.920$ (margin $0.080$ instead of $0.008$ below $3$).
+  \item \textbf{First public, independently compilable Lean~4 formalization:} All nine modules—including the $840$ LP constraints checked inside the Lean kernel without \texttt{native\_decide}, the finite-field Galois-extension hyperplane cover, a self-contained finite-sum concentration module avoiding \texttt{MeasureTheory}, the Ruzsa cyclic basis and iterated coordinate folding, and Erd\H{o}s--G\'al patching—compile cleanly on GitHub Actions (\texttt{ubuntu-latest}, Lean~\texttt{v4.31.0} + Mathlib) with zero \texttt{sorry}, zero warnings, and standard axioms only.
+\end{itemize}
+
+\begin{theorem}[Main Theorem — Formalized as \texttt{SparseRulers.restricted\_rulers\_73\_25}]\label{thm:main}
+For every $L \in \mathbb{N}$ there exist an integer $N > L$ and a complete restricted sparse ruler $A \subseteq \{0,1,\dots,N\}$ such that
 \[
   25\,|A|^2 \le 73\,N.
 \]
-In particular,
+Consequently,
 \[
-  \liminf_{N\to\infty} \frac{F(N)^2}{N} \le \frac{3269916340681}{1120000000000} = 2.919568161322\ldots < \frac{73}{25} = 2.920 < 3.
+  \liminf_{N\to\infty} \frac{F(N)^2}{N} \le \frac{73}{25} = 2.920 < 3.
 \]
+Moreover, the underlying $M=120$ exact integer LP certificate achieves the asymptotic ratio
+\[
+  c^2 \le \frac{5424873^2}{7 \cdot 1200000^2}
+       = \frac{3269916340681}{1120000000000}
+       = 2.919568161322\ldots,
+\]
+and an unformalized $M=240$ refinement of the same $(R,a) = (7/2, 5/4)$ linear program lowers this further to $2.91816333\dots$.
 \end{theorem}
 
 \begin{table}[h]
 \centering
-\begin{tabular}{lccc}
+\footnotesize
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{@{}lccc@{}}
 \toprule
-Reference & Asymptotic $c^2$ bound & Fixed-margin theorem & Public Lean~4 proof \\
+Reference & Asymptotic $c^2$ & Fixed-margin bound & Public Lean~4 \\
 \midrule
 Wichmann (1963)~\cite{Wichmann1963} & $3.000000\dots$ & --- & --- \\
 Anonymous (Nov~2026)~\cite{Anonymous2026} & $2.991322\dots$ & $125|A|^2 \le 374N$ ($2.992$) & Not released \\
-\textbf{This work ($M=120$)} & $\mathbf{2.919568\dots}$ & $\mathbf{25|A|^2 \le 73N}$ ($\mathbf{2.920}$) & \textbf{Complete (\texttt{0 sorry})} \\
+\textbf{Eriksson (2026, $M=120$)} & $\mathbf{2.919568\dots}$ & $\mathbf{25|A|^2 \le 73N}$ ($\mathbf{2.920}$) & \textbf{Complete (\texttt{0 sorry})} \\
 Refined LP ($M=240$, unformalized) & $2.918163\dots$ & --- & --- \\
 \bottomrule
 \end{tabular}
-\caption{Comparison of upper bounds on Erd\H{o}s Problem~\#170.}
+\caption{Progression of upper bounds on Erd\H{o}s Problem~\#170.}
 \label{tab:comparison}
 \end{table}
 
-\section{Optimal Geometry $(R,a) = (7/2, 5/4)$ and Exact LP Certificate}
+\section{Optimal Parabolic Geometry \texorpdfstring{$(R,a) = (7/2, 5/4)$}{(R,a) = (7/2, 5/4)} and Exact LP Certificate}
 
-Fix aspect parameters $R > 0$ and $a \in (0, R/2)$ with $R - 2a = 1$, and let $p$ be a large prime and $m = \lceil p/M \rceil$ (rounded to a multiple of $\mathrm{scale}=10^4$), $n = N_{\mathrm{bins}} m$ where $N_{\mathrm{bins}} = R M$ and $i_A = a M$.
-The baseline set $B \subseteq [n]\times \mathbb{Z}/p\mathbb{Z}$ consists of the full vertical fiber $\{0\}\times \mathbb{Z}/p\mathbb{Z}$ together with the parabolic arc
+Fix discretization parameters $M = 120$, $N_{\mathrm{bins}} = 420$ ($R = N_{\mathrm{bins}}/M = 7/2$), $i_A = 150$ ($a = i_A/M = 5/4$), and $\mathrm{scale} = 10{,}000$. Given primes $q \ge 10^{40}$ and $p \ge 10^{40} q^2$, define:
 \[
-  B_{\mathrm{para}} = \bigl\{(j, j^2 \bmod p) : i_A m \le j < n\bigr\}.
+  s := 1 + \left\lfloor \frac{p}{M \cdot \mathrm{scale}} \right\rfloor, \qquad
+  m := \mathrm{scale}\cdot s, \qquad
+  n := N_{\mathrm{bins}}\,m = 420\,m, \qquad
+  \ell := q^2.
 \]
-For every interior target $D = (d, \alpha) \in [n]\times \mathbb{Z}/p\mathbb{Z}$ with $p \nmid d$:
-\begin{itemize}
-  \item If $d \ge i_A m$, the fiber pair $(d, d^2) - (0, d^2 - \alpha) = (d, \alpha)$ lies in $B - B$.
-  \item If $d < i_A m$, solving $(x+d)^2 - x^2 \equiv \alpha \pmod{p}$ uniquely determines $x \bmod p$ with $x \in [i_A m, n - d)$ provided the interval $[i_A m, n - d)$ has length at least $p$, i.e., $R - 2a \ge 1$.
-\end{itemize}
-Thus $R - 2a = 1$ is the exact threshold guaranteeing complete even-parity coverage by $B - B$ alone.
+Note that $p \le M m \le p + M\cdot\mathrm{scale} = p + 1{,}200{,}000$, so $m = p/120 + O(1)$.
 
-For odd-parity targets, we allocate a nonnegative integer partner density $w_j$ on bins $j \in \{0,\dots,N_{\mathrm{bins}}-1\}$ (scaled by $10^4$) together with a fiber bonus $c_0$ on $\{0\}\times\mathbb{Z}/p\mathbb{Z}$. Every odd target in bin $i \in \{0,\dots,N_{\mathrm{bins}}-1\}$ at offset shift $e \in \{0,1\}$ receives discrete witness weight
+Define the \emph{baseline mark set} $B \subseteq [n] \times \mathbb{Z}/p\mathbb{Z}$ as the union of the full zero-height fiber and a lifted Erd\H{o}s--Tur\'an parabolic arc:
 \[
-  \mathrm{LHS}(e,i) := M\bigl(w_i + c_0\,\mathbf{1}_{i_A \le i < N_{\mathrm{bins}}}\bigr)
-  + \sum_{j=0}^{N_{\mathrm{bins}}-1} w_j\bigl(\mathbf{1}_{i_A \le j+i+e < N_{\mathrm{bins}}} + \mathbf{1}_{i_A \le j-i-e < N_{\mathrm{bins}}}\bigr),
+  B := \bigl(\{0\}\times \mathbb{Z}/p\mathbb{Z}\bigr) \cup \bigl\{(j,\, j^2 \bmod p) : i_A m \le j < n\bigr\},
 \]
-requiring $\mathrm{LHS}(e,i) \ge M \cdot \mathrm{scale} = 1{,}200{,}000$ for all $e\in\{0,1\}$ and $0 \le i < N_{\mathrm{bins}}$.
-Minimizing the normalized squared cardinality
-\[
-  \sigma^2 = \frac{\bigl(1 + (R-a) + \frac{k_{\mathrm{tot}}}{M\cdot \mathrm{scale}}\bigr)^2}{2R},
-  \qquad k_{\mathrm{tot}} = M c_0 + \sum_{j=0}^{N_{\mathrm{bins}}-1} w_j,
-\]
-across $(R,a)$ with $R - 2a = 1$ locates the optimum near $(R,a) = (7/2, 5/4)$.
+whose cardinality satisfies $|B| \le p + (N_{\mathrm{bins}} - i_A)m = p + 270\,m$.
+Call a target $D = (d,\alpha) \in [n]\times \mathbb{Z}/p\mathbb{Z}$ \emph{interior} if $d + \ell \le n$ and $p \nmid d$.
 
-At $M = 120$ ($N_{\mathrm{bins}} = 420$, $i_A = 150$, $\mathrm{scale} = 10{,}000$), our exact integer certificate in \texttt{SparseRulers/Weights.lean} satisfies:
-\begin{align*}
-  c_0 &= 5{,}451, &
-  \sum_{j=0}^{419} w_j &= 870{,}753, &
-  k_{\mathrm{tot}} &= 120 c_0 + \sum_{j=0}^{419} w_j = 1{,}524{,}873, \\
-  \max_j w_j &= 4{,}552, &
-  \min_{e\in\{0,1\},\; 0\le i < 420} \mathrm{LHS}(e,i) &= 1{,}200{,}296 \ge 1{,}200{,}000.
-\end{align*}
-This gives the exact asymptotic ratio
+\begin{proposition}[Complete Even-Parity Baseline Coverage on $R - 2a = 1$]\label{prop:baseline}
+For every prime $p \ge 3$ and every interior target $D = (d,\alpha)$, there exist $b_1, b_2 \in B$ with $b_1 \ne b_2$, $b_2.1 + d = b_1.1$, and $b_1.2 - b_2.2 = \alpha$ in $\mathbb{Z}/p\mathbb{Z}$.
+\end{proposition}
+\begin{proof}
+Since $p \nmid d$, we have $d \ge 1$, so $b_1 \ne b_2$ follows automatically from $b_2.1 + d = b_1.1$.
+If $d \ge i_A m$, take $b_1 = (d, d^2 \bmod p) \in B$ and $b_2 = (0, (d^2 - \alpha)\bmod p) \in B$.
+If $d < i_A m$, since $p$ is odd and $p \nmid d$, the element $2d$ is invertible in $\mathbb{Z}/p\mathbb{Z}$; set $j_0 := (\alpha - d^2)(2d)^{-1} \in \mathbb{Z}/p\mathbb{Z}$ and let $j \in [i_A m,\, i_A m + p)$ be the unique integer with $j \equiv j_0 \pmod{p}$. Because $N_{\mathrm{bins}} = 2 i_A + M$ (reflecting the exact identity $R - 2a = 1$) and $p \le M m$, we have
 \[
-  \frac{(1 + \tfrac{9}{4} + \tfrac{1524873}{1200000})^2}{7}
-  = \frac{5424873^2}{7 \cdot 1200000^2}
-  = \frac{3269916340681}{1120000000000}
-  = 2.919568161322\ldots < \frac{73}{25} = 2.920,
+  j + d < i_A m + p + i_A m \le (2 i_A + M)m = N_{\mathrm{bins}}\,m = n.
 \]
-so $\sigma \le 1.70875$ (since $1.70875^2 = 2.9198265625$).
+Thus both $b_2 = (j, j^2 \bmod p)$ and $b_1 = (j+d, (j+d)^2 \bmod p)$ lie in $B$, and $(j+d)^2 - j^2 = 2jd + d^2 \equiv \alpha \pmod{p}$.
+\end{proof}
+
+To handle odd-parity targets, we assign each height $j \in \{0,\dots,n-1\}$ an integer ticket multiplicity
+\[
+  t_j := \ell\, w_{\lfloor j/m \rfloor} + (M c_0)\, m\, \mathbf{1}_{j < \ell},
+\]
+where $c_0 = 5{,}451$ and $w_0, \dots, w_{419} \in \mathbb{N}$ are the $420$ nonnegative integer weights stored in \texttt{SparseRulers/Weights.lean} (structured in $21$ chunks of $20$ entries with precomputed prefix sums $P_r = \sum_{j < r} w_j$). Let
+\[
+  k_{\mathrm{tot}} := M c_0 + \sum_{j=0}^{419} w_j = 120 \cdot 5451 + 870753 = 1{,}524{,}873,
+  \qquad w_{\max} := \max_{0 \le j < 420} w_j = 4{,}552.
+\]
+Then the total number of tickets across all positions $y \in [n]\times \mathbb{Z}/p\mathbb{Z}$ is exact:
+\[
+  T := \sum_{y \in [n]\times \mathbb{Z}/p\mathbb{Z}} t_{y.1} = k_{\mathrm{tot}}\, m\, p\, \ell,
+\]
+and every position receives at most $R_{\max} := w_{\max}\ell + (M c_0)m \le 6000\,p$ tickets.
+
+\begin{proposition}[Exact $M=120$ Integer LP Certificate and Witness Lower Bound]\label{prop:lp}
+For each offset $e \in \{0,1\}$ and bin index $i \in \{0,\dots,419\}$, define the discrete LP witness sum
+\[
+  \mathrm{LHS}(e,i) := M\bigl(w_i + c_0\,\mathbf{1}_{150 \le i < 420}\bigr)
+  + \sum_{j=0}^{419} w_j\bigl(\mathbf{1}_{150 \le j+i+e < 420} + \mathbf{1}_{150 \le j-i-e < 420}\bigr).
+\]
+Then the integer vector $(c_0, w_0, \dots, w_{419})$ in \texttt{SparseRulers/Weights.lean} satisfies
+\[
+  \min_{e \in \{0,1\},\; 0 \le i < 420} \mathrm{LHS}(e,i) = 1{,}200{,}296 \ge M\cdot \mathrm{scale} = 1{,}200{,}000.
+\]
+Consequently, for every interior target $D = (d,\alpha)$, the total ticket mass $H_D := \sum_{y \in E(D)} t_{y.1}$ on the set $E(D) \subseteq [n]\times \mathbb{Z}/p\mathbb{Z}$ of positions $y$ admitting a baseline witness $b \in B$ with $b - y = D$ or $y - b = D$ obeys
+\[
+  M\,(H_D + 8\,R_{\max}) \ge 1{,}200{,}296\,p\,\ell.
+\]
+\end{proposition}
+\begin{proof}[Proof outline (formalized in \texttt{Weights.lean} and \texttt{ParabolaSampling.lean})]
+Using prefix sums $P_r = \sum_{j < r} w_j$, each $\mathrm{LHS}(e,i)$ evaluates in $O(1)$ arithmetic operations; \texttt{Weights.lean} proves equivalence between the prefix-sum evaluator \texttt{Sfast} and the full finite sum \texttt{S} over $\mathrm{Finset.range}\;420$, and verifies all $840$ inequalities $\mathrm{LHS}(e,i) \ge 1{,}200{,}296$ directly inside the Lean~4 kernel by \texttt{decide}.
+For an interior target $D = (d,\alpha)$ with $i = \lfloor d/m \rfloor$, $E(D)$ contains three families of eligible positions: the zero-fiber witnesses $E_0(d)$ (heights $d$ and $[0,\ell)$ when $d \ge i_A m$), the upward parabola witnesses $E_{\mathrm{up}}(d,\alpha)$ (heights $j - d$ for $j \in [i_A m, n)$ with $j^2 - (j-d)^2$ unconstrained via $y.2 = j^2 - \alpha$), and the downward parabola witnesses $E_{\mathrm{dn}}(d,\alpha)$ (heights $j + d < n$). Inclusion--exclusion over pairwise intersections shows $|E_0 \cap E_{\mathrm{up}}| + |E_0 \cap E_{\mathrm{dn}}| + |E_{\mathrm{up}} \cap E_{\mathrm{dn}}| \le 8$: any $y$ in $E_{\mathrm{up}} \cap E_{\mathrm{dn}}$ satisfies $(y.1+d)^2 - \alpha \equiv (y.1-d)^2 + \alpha \pmod{p}$, forcing $4 d y.1 \equiv 2\alpha \pmod{p}$, which fixes $y.1 \bmod p$ uniquely and hence yields at most $\lceil n/p \rceil \le 5$ heights in $[0,n)$. Comparing bin counts against $p \le M m$ and noting that each $y \in E_{\mathrm{up}}$ shifts the bin index by at most $e \in \{0,1\}$ yields $M(H_D + 8 R_{\max}) \ge \mathrm{LHS}(e,i)\,p\,\ell \ge 1{,}200{,}296\,p\,\ell$.
+\end{proof}
+
+\section{Finite-Space Sampling, Hyperplane Cover, Folding, and Patching}
+
+Set $k := k_{\mathrm{tot}}\, s\, q$ and consider the finite uniform sample space $\Omega := (\mathrm{Fin}\,k \to \mathrm{Fin}\,T)$ of size $T^k$, together with a ticket-to-position map $\mathrm{posOf} : \mathrm{Fin}\,T \to [n]\times \mathbb{Z}/p\mathbb{Z}$ whose fiber over each position $y$ has exact cardinality $t_{y.1}$ (\texttt{SamplingMain.exists\_ticket\_map}). Note that
+\[
+  \frac{k}{T} = \frac{k_{\mathrm{tot}}\,s\,q}{k_{\mathrm{tot}}\,(\mathrm{scale}\cdot s)\,p\,\ell}
+              = \frac{q}{\mathrm{scale}\cdot p\,\ell}.
+\]
+
+\begin{proposition}[Deterministic Good Sample via Pure Finite-Sum Concentration]\label{prop:sampling}
+Let $q \ge 10^{40}$ and $p \ge 10^{40} q^2$ be primes. There exists a deterministic draw $\omega \in \Omega$ such that the set $D_{\mathrm{good}}$ of interior targets $D$ whose sampled positions $\{\mathrm{posOf}(\omega_t) : t \in \mathrm{Fin}\,k\}$ hit strictly more than $q$ distinct witnessing baseline marks $b \in B$ omits at most a $10^{-20}$ fraction of all targets:
+\[
+  \bigl|([n]\times \mathbb{Z}/p\mathbb{Z}) \setminus D_{\mathrm{good}}\bigr| \le \frac{n\,p}{10^{20}}.
+\]
+\end{proposition}
+\begin{proof}[Proof outline (formalized in \texttt{FiniteProb.lean} and \texttt{SamplingMain.lean})]
+For each interior $D$, partition its ticket set $A(D) = \bigsqcup_{b \in B} A_b(D)$ by choosing one witnessing baseline mark $b \in B$ for each $y \in E(D)$. For fixed $b$, at most two positions $y = b \pm D$ can witness $b$, so $|A_b(D)| \le 2 R_{\max} \le 12{,}000\,p$. By Proposition~\ref{prop:lp}, the expected total hits $\mu_D := k |A(D)| / T$ satisfy
+\[
+  \mu_D = \frac{q\,H_D}{10000\,p\,\ell}
+        \ge \frac{q}{10000\,p\,\ell}\left(\frac{1200296}{120}p\ell - 48000\,p\right)
+        \ge \frac{5001}{5000}\,q.
+\]
+Write $Z(\omega) := \sum_{t} \mathbf{1}_{\omega_t \in A(D)}$ and $C(\omega) := \sum_{b \in B} Z_b(\omega)(Z_b(\omega) - 1)$, where $Z_b(\omega)$ counts hits in $A_b(D)$. Since $n \le \mathbf{1}_{n \ge 1} + n(n-1)$ for all $n \in \mathbb{N}$, the number of distinct witnessed baseline marks satisfies $\#B_{\mathrm{hit}}(D,\omega) \ge Z(\omega) - C(\omega)$. Setting $\xi := \mu_D / 10^5$, any failure ($\#B_{\mathrm{hit}} \le q$) forces either $C(\omega) \ge \xi$ or $|Z(\omega) - \mu_D| \ge \xi$, giving the pointwise bound $\mathbf{1}_{\mathrm{bad}(D,\omega)} \le (Z(\omega)-\mu_D)^2/\xi^2 + C(\omega)/\xi$.
+Evaluating exact finite sums over $\Omega = \mathrm{Fin}\,k \to \mathrm{Fin}\,T$ (\texttt{FiniteProb.sum\_sq\_sub\_mean\_le} and \texttt{sum\_collisions\_eq}) yields
+\[
+  \frac{1}{T^k}\sum_{\omega \in \Omega} (Z(\omega)-\mu_D)^2 \le \mu_D, \qquad
+  \frac{1}{T^k}\sum_{\omega \in \Omega} C(\omega)
+  = \sum_{b \in B} k(k-1)\left(\frac{|A_b(D)|}{T}\right)^2
+  \le \frac{4\mu_D}{q},
+\]
+because $k|A_b(D)|/T \le (q/(10^4 p q^2))(12000 p) = 1.2/q \le 4/q$. Summing over $\Omega$ shows the failure fraction per interior target is at most $10^{10}/\mu_D + 4\cdot 10^5/q \le 10000400000/q$. Averaging over all interior targets selects $\omega \in \Omega$ failing on at most $(10000400000/q)|D_{\mathrm{int}}| \le n p / (2\cdot 10^{20})$ interior targets; adding at most $(\ell + 5)p \le n p / (2\cdot 10^{20})$ non-interior targets gives the $10^{-20}$ bound.
+\end{proof}
+
+\begin{proposition}[Hyperplane Labeling, Iterated Carry-Free Folding, and Patching]\label{prop:folding}
+From the deterministic sample $\omega$ of Proposition~\ref{prop:sampling}, we obtain:
+\begin{enumerate}
+  \item \textbf{Labeled set on $G = \mathbb{Z}/p\mathbb{Z} \times \mathbb{Z}/2\mathbb{Z} \times \mathbb{F}_q^{2h}$:} Each $D \in D_{\mathrm{good}}$ admits a $(q+1)$-matching $M_D \subseteq B \times \mathrm{Fin}\,k$, and the matchings $\{M_D\}_{D \in D_{\mathrm{good}}}$ are pairwise edge-disjoint because $b$ and $\mathrm{posOf}(\omega_y)$ uniquely recover $D = \pm(b - \mathrm{posOf}(\omega_y))$ when $d \ge 1$. Applying \texttt{HyperplaneCover.simultaneous\_hyperplane\_cover} over a degree-$r$ Galois extension $E = \mathrm{GaloisField}\,q\,r$ yields a $2h$-dimensional $\mathbb{F}_q$-space $V$ ($h \ge 1$) and subspaces $P_b$ ($\dim h$) and $R_y$ ($\dim h-1$) with $P_b + P_{b'} = V$ ($b \ne b'$) and $\bigcup_{(b,y)\in M_D} (P_b + R_y) = V$. Placing $(b.1, (b.2, 0, v))$ ($v \in P_b$) and $(\mathrm{posOf}(\omega_y).1, (\mathrm{posOf}(\omega_y).2, 1, v))$ ($v \in R_y$) gives a labeled mark set $S \subseteq [n]\times G$ covering all $(d,g)$ with $(d, g_p) \in D_{\mathrm{good}}$, exceptional fraction $\delta \le 10^{-20}$, and normalized cardinality
+  \[
+    \sigma = \frac{|S|}{\sqrt{n|G|}}
+           \le \frac{(p + 270m + k_{\mathrm{tot}} s)\,q^h}{\sqrt{2np}\,q^h}
+           \le \frac{170875}{100000} = 1.70875
+  \]
+  (since $(1 + 9/4 + 1524873/1200000)^2/7 = 3269916340681/1120000000000 \approx 2.91956816 < 1.70875^2 = 2.9198265625$).
+  \item \textbf{Iterated cyclic coordinate folding:} Removing a cyclic factor $\mathbb{Z}/r\mathbb{Z}$ via Ruzsa's cyclic basis on $\mathbb{Z}/(u(u-1))\mathbb{Z}$ and base-$b$ carry-free translates (\texttt{Patching.fold\_cyclic\_coord}) multiplies $\sigma$ by $(1+\eta)$, increases the span to $n' \ge 2n$, and adds at most $\eta + 1/n$ to $\delta$. Folding the $2h + 2$ cyclic coordinates ($\mathbb{F}_q^{2h}$, $\mathbb{Z}/2\mathbb{Z}$, $\mathbb{Z}/p\mathbb{Z}$) with $\eta = 1/(10^{20}(2h+10))$ incurs total multiplicative factor $(1+\eta)^{2h+2} \le 1 + 2\cdot 10^{-20}$ and geometric span error $\sum_{j=0}^{2h-1} n_j^{-1} \le (2 - 2^{1-2h})/n_0 < 2/n_0$, independently of $h$. This produces a $1$-dimensional integer set $S' \subseteq [n_3]$ ($n_3 \ge 10^{30}$) with $|S'|/\sqrt{n_3} \le 1.70876$ and omitted-distance fraction $\delta' \le 10^{-18}$.
+  \item \textbf{Erd\H{o}s--G\'al patching:} Applying \texttt{Patching.patch\_exceptional\_distances} with $\gamma = 10^{-6}$ yields $N > L$ ($N+1 \ge n_3 \ge 10^{30}$) and a complete restricted sparse ruler $A \subseteq \{0,\dots,N\}$ with
+  \[
+    \frac{|A|}{\sqrt{N+1}} \le (1 + 10^{-6})\cdot 1.70876 + 6\sqrt{2\delta' + n_3^{-1}} \le 1.70877.
+  \]
+  Squaring gives $25|A|^2 \le 25 \cdot 1.70877^2 (N+1) \le (73 - 10^{-3})(N+1) \le 73 N$ for $N \ge 10^{29}$, proving Theorem~\ref{thm:main}.
+\end{enumerate}
+\end{proposition}
 
 \section{End-to-End Lean~4 + Mathlib Formalization}
 
-The entire proof of Theorem~\ref{thm:main} is mechanized in Lean~4 (\texttt{v4.31.0}) with Mathlib across nine modules (zero \texttt{sorry}, zero \texttt{native\_decide}, zero custom axioms):
-\begin{enumerate}
-  \item \texttt{SparseRulers/Weights.lean}: stores the 420 weights and prefix sums in two-level 20-element chunks, proves equivalence between the $O(1)$ prefix-sum evaluator \texttt{Sfast} and the full finite sum \texttt{S}, and verifies all $840$ LP constraints inside the Lean kernel via \texttt{decide}.
-  \item \texttt{SparseRulers/HyperplaneCover.lean}: constructs simultaneous hyperplane covers over $\mathbb{F}_q^{2h}$ via \texttt{GaloisField q r} and \texttt{Subspace.dualAnnihilator}.
-  \item \texttt{SparseRulers/FiniteProb.lean}: self-contained finite-space Chebyshev variance and pair-collision bounds on $\Omega = \mathrm{Fin}\,k \to \mathrm{Fin}\,T$ without \texttt{MeasureTheory}.
-  \item \texttt{SparseRulers/ParabolaSampling.lean} \& \texttt{SparseRulers/SamplingMain.lean}: proves the discrete witness lower bound \texttt{H\_D\_lower\_bound}, extracts a deterministic sample $\omega \in \Omega$ with exceptional fraction $\delta \le 10^{-20}$, builds edge-disjoint $(q+1)$-matchings, and produces the labeled mark set on $[n]\times(\mathbb{Z}/p\mathbb{Z} \times \mathbb{Z}/2\mathbb{Z} \times \mathbb{F}_q^{2h})$ with $\sigma \le 1.70875$.
-  \item \texttt{SparseRulers/CarryFolding.lean}, \texttt{FoldingAndPatching.lean}, \texttt{Patching.lean}: proves Ruzsa's cyclic basis on $\mathbb{Z}/(u(u-1))\mathbb{Z}$, carry-free translates, base-$b$ word carry synchronization, single cyclic coordinate folding (\texttt{fold\_cyclic\_coord}), and Erd\H{o}s--G\'al exceptional-band patching (\texttt{patch\_exceptional\_distances}).
-  \item \texttt{SparseRulers/Main.lean}: folds $\mathrm{Fin}(2h)\to\mathbb{Z}/q\mathbb{Z}$ inductively with geometric error sum $\sum_{j=0}^{2h-1} n_j^{-1} \le (2 - 2^{1-2h})/n_0 < 2/n_0$ (independent of $h$), folds $\mathbb{Z}/2\mathbb{Z}$ and $\mathbb{Z}/p\mathbb{Z}$, applies patching with $\gamma = 10^{-6}$, and concludes \texttt{SparseRulers.restricted\_rulers\_73\_25}.
-\end{enumerate}
+The entire proof of Theorem~\ref{thm:main} is formally verified in \textbf{Lean~4 (\texttt{v4.31.0}) + Mathlib} across nine modules in the public MIT-licensed repository:
+\begin{center}
+  \url{https://github.com/lluiseriksson/erdos-170-sparse-rulers} \quad (tag \texttt{v1.0.0})
+\end{center}
+The repository builds cleanly from scratch via \texttt{lake exe cache get \&\& lake build} in 2m42s on GitHub Actions (\texttt{ubuntu-latest}, verified green CI run \href{https://github.com/lluiseriksson/erdos-170-sparse-rulers/actions/runs/46303601254}{\texttt{\#46303601254}}), with zero \texttt{sorry}, zero \texttt{admit}, zero \texttt{native\_decide}, zero warnings, and zero custom axioms. Running \texttt{lake env lean CheckAxioms.lean} outputs literally:
+\begin{verbatim}
+'SparseRulers.restricted_rulers_73_25' depends on axioms:
+  [propext, Classical.choice, Quot.sound]
+\end{verbatim}
 
-\section*{AI Disclosure}
-This research note and its Lean~4 formalization were developed by Lluis Eriksson with assistance from Google Antigravity for linear-program optimization, Lean~4 proof engineering, and continuous-integration verification. All mathematical claims and the final theorem statement are mechanically checked by the Lean~4 kernel.
+\begin{table}[h]
+\centering
+\footnotesize
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{@{}l>{\raggedright\arraybackslash}p{7.6cm}r@{}}
+\toprule
+Module (\texttt{SparseRulers/}) & Role in Proof & CI Time \\
+\midrule
+\texttt{FiniteProb.lean} & Finite-sum variance \& pair-collision bounds on $\mathrm{Fin}\,k \to \mathrm{Fin}\,T$ & 2.5\,s \\
+\texttt{Weights.lean} & $420$-bin integer LP certificate ($M=120$), $840$ inequalities by \texttt{decide} & 4.9\,s \\
+\texttt{CarryFolding.lean} & Ruzsa cyclic basis on $\mathbb{Z}/(u(u-1))\mathbb{Z}$ and carry-free translates & 5.7\,s \\
+\texttt{HyperplaneCover.lean} & Simultaneous hyperplane covers over $\mathbb{F}_q^{2h}$ via \texttt{GaloisField} & 20\,s \\
+\texttt{FoldingAndPatching.lean} & Base-$b$ word carry-basis construction (\texttt{lemma3\_carry\_basis}) & 19\,s \\
+\texttt{Patching.lean} & \texttt{fold\_cyclic\_coord} and Erd\H{o}s--G\'al \texttt{patch\_exceptional\_distances} & 14\,s \\
+\texttt{ParabolaSampling.lean} & Parabolic baseline geometry and discrete LP bound \texttt{H\_D\_lower\_bound} & 8.3\,s \\
+\texttt{SamplingMain.lean} & Sample extraction, disjoint $(q+1)$-matchings, \texttt{parabola\_labeled\_set} & 18\,s \\
+\texttt{Main.lean} & Iterated folding of $\mathbb{F}_q^{2h}\times \mathbb{Z}/2\mathbb{Z}\times \mathbb{Z}/p\mathbb{Z}$ and \texttt{restricted\_rulers\_73\_25} & 14\,s \\
+\bottomrule
+\end{tabular}
+\caption{Module architecture and verified GitHub Actions (\texttt{ubuntu-latest}) build times (zero warnings).}
+\label{tab:modules}
+\end{table}
+
+\begin{remark}[Kernel WHNF Engineering Note]
+During formalization in Lean~4.31, defining $s(p) := \lfloor p / (M\cdot \mathrm{scale})\rfloor + 1$ caused \texttt{Nat.add} (which recurses on its second argument) to reduce to \texttt{Nat.succ} in weak head normal form, triggering unary expansion of $n(p) = 4{,}200{,}000\,s(p)$ during definitional-equality checks. Rewriting the definition as \texttt{sParam p := 1 + p / (M * scale)} keeps \texttt{Nat.add} blocked on the variable $p$, reducing compilation of \texttt{ParabolaSampling.lean} from a 45-minute timeout to 8.3\,s.
+\end{remark}
+
+\section{Attribution, Scope, and AI Disclosure}
+
+\paragraph{Attribution.}
+The four-stage hyperplane-cover + parabolic-baseline + carry-free folding architecture breaking Wichmann's $c^2 = 3$ barrier is due to Anonymous (November~2026)~\cite{Anonymous2026}. The contribution of the present work is: (i) optimizing the geometric aspect ratio on the exact $R - 2a = 1$ threshold to $(R,a) = (7/2, 5/4)$ with an exact $M=120$ integer LP certificate improving the proven bound from $374/125 = 2.992$ to $73/25 = 2.920$ (10$\times$ larger margin below $3$); and (ii) supplying the first public, independently compilable, end-to-end Lean~4 + Mathlib formalization (\texttt{v1.0.0}).
+
+\paragraph{Scope.}
+The formally verified constant is $73/25 = 2.920$ (backed by the exact $M=120$ certificate at $2.919568\dots$). The further $M=240$ LP refinement ($2.918163\dots$) is reported as an unformalized numerical observation; determining the exact infimum $c$ of Erd\H{o}s Problem~\#170 (between Leech's lower bound $2.434\dots$ and $2.920$) remains open.
+
+\paragraph{AI Disclosure and Licenses.}
+This manuscript and its Lean~4 formalization were developed by Lluis Eriksson with assistance from Google Antigravity for linear-program optimization, Lean~4 proof engineering, and CI automation. All theorem statements and proofs are mechanically verified by the Lean~4 kernel. The manuscript is released under CC-BY-4.0 and the Lean~4 verification repository under the MIT License.
 
 \begin{thebibliography}{9}
-\bibitem{Wichmann1963}
-B.~Wichmann, \emph{A note on restricted difference bases}, J.~London Math.\ Soc.\ \textbf{38} (1963), 465--466.
-
 \bibitem{Anonymous2026}
 Anonymous, \emph{A strict upper bound for restricted sparse rulers}, AIRR.SCIENCE \texttt{ARR-2026-0M01J8552W9GAR5R} (November 2026), DOI \texttt{10.5281/zenodo.24646267}.
+
+\bibitem{ErdosGal1948}
+P.~Erd\H{o}s and I.~S.~G\'al, \emph{On the representation of $1,2,\dots,N$ by differences}, Indag.\ Math.\ \textbf{10} (1948), 379--382.
+
+\bibitem{Golay1972}
+M.~J.~E.~Golay, \emph{Notes on the representation of $1,2,\dots,n$ by differences}, J.~London Math.\ Soc.\ (2) \textbf{4} (1972), 729--734.
+
+\bibitem{Leech1956}
+J.~Leech, \emph{On the representation of $1,2,\dots,n$ by differences}, J.~London Math.\ Soc.\ \textbf{31} (1956), 160--169.
+
+\bibitem{RedeiRenyi1949}
+L.~R\'edei and A.~R\'enyi, \emph{On the representation of the numbers $1,2,\dots,N$ by means of differences}, Mat.\ Sb.\ (N.S.) \textbf{24(66)} (1949), 385--389.
+
+\bibitem{Wichmann1963}
+B.~Wichmann, \emph{A note on restricted difference bases}, J.~London Math.\ Soc.\ \textbf{38} (1963), 465--466.
 \end{thebibliography}
 
 \end{document}
