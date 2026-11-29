@@ -40,7 +40,7 @@ lemma sum_pi_single_coord (t : Fin k) (f : Fin T → ℝ) :
         ext
         · simp
         · rename_i i; simp [i.2] }
-  rw [Fintype.sum_equiv e _ (fun p => f p.1) (fun _ => rfl)]
+  rw [Fintype.sum_equiv e (fun ω => f (ω t)) (fun p => f p.1) (fun _ => rfl)]
   rw [Fintype.sum_prod_type]
   simp only [Finset.sum_const, Finset.card_univ, nsmul_eq_mul]
   rw [← Finset.sum_mul, mul_comm]
@@ -73,7 +73,7 @@ lemma sum_pi_two_coords {t1 t2 : Fin k} (hne : t1 ≠ t2) (f1 f2 : Fin T → ℝ
         · simp
         · simp [hne.symm]
         · rename_i i; simp [i.2.1, i.2.2] }
-  rw [Fintype.sum_equiv e _ (fun p => f1 p.1.1 * f2 p.1.2) (fun _ => rfl)]
+  rw [Fintype.sum_equiv e (fun ω => f1 (ω t1) * f2 (ω t2)) (fun p => f1 p.1.1 * f2 p.1.2) (fun _ => rfl)]
   rw [Fintype.sum_prod_type]
   simp only [Finset.sum_const, Finset.card_univ, nsmul_eq_mul]
   rw [← Finset.sum_mul, Fintype.sum_prod_type]
@@ -86,7 +86,7 @@ lemma sum_pi_two_coords {t1 t2 : Fin k} (hne : t1 ≠ t2) (f1 f2 : Fin T → ℝ
     congr 1
     have hsub : (Finset.univ.filter (fun i : Fin k => i ≠ t1 ∧ i ≠ t2)) = Finset.univ \ {t1, t2} := by
       ext i; simp [and_comm]
-    rw [Fintype.card_subtype, hsub, Finset.card_sdiff (Finset.subset_univ _), Finset.card_univ,
+    rw [Fintype.card_subtype, hsub, Finset.card_sdiff_of_subset (Finset.subset_univ _), Finset.card_univ,
         Fintype.card_fin, Finset.card_pair hne]
   rw [hcard, Nat.cast_pow]
   ring
@@ -109,7 +109,7 @@ lemma sum_sq_sub_mean_le (k T : ℕ) (hT : 1 ≤ T) (A : Finset (Fin T)) :
   have hg_sq_sum : ∑ x : Fin T, (g x) ^ 2 ≤ (A.card : ℝ) := by
     have h1 : ∑ x : Fin T, (g x) ^ 2 = (A.card : ℝ) * (1 - pA) := by
       have hexp : ∀ x : Fin T, (g x) ^ 2 = (if x ∈ A then (1 : ℝ) else 0) - 2 * pA * (if x ∈ A then 1 else 0) + pA ^ 2 := by
-        intro x; by_cases hx : x ∈ A <;> simp [g, hx] <;> ring
+        intro x; by_cases hx : x ∈ A <;> (simp [g, hx]; ring)
       simp_rw [hexp]
       rw [Finset.sum_add_distrib, Finset.sum_sub_distrib, ← Finset.mul_sum]
       simp only [Finset.sum_ite_mem, Finset.univ_inter, Finset.sum_const, nsmul_eq_mul, mul_one,
@@ -214,7 +214,7 @@ lemma sum_collisions_eq (k T : ℕ) (hT : 1 ≤ T) (Ab : Finset (Fin T)) :
     have hsub1 : k' + 1 + 1 - 1 = k' + 1 := by omega
     rw [hsub2, hsub1]
     simp only [Nat.cast_pow]
-    have hpow : (T : ℝ) ^ (k' + 1 + 1) = (T : ℝ) ^ k' * (T : ℝ) ^ 2 := by rw [pow_add]
+    have hpow : (T : ℝ) ^ (k' + 1 + 1) = (T : ℝ) ^ k' * (T : ℝ) ^ 2 := by rw [pow_succ, pow_succ]; ring
     rw [hpow]
     field_simp [hT_pos.ne']
 

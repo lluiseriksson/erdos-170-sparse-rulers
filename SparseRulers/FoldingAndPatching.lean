@@ -459,7 +459,7 @@ theorem lemma3_carry_basis (η : ℝ) (hη : 0 < η) (V0 : ℕ) :
     have hBadDigits_card : BadDigits.card = (b - G.card) ^ a := by
       have hG_sub_rng : G ⊆ Finset.range b := fun r hr => Finset.mem_range.mpr (hG_sub r hr)
       have hsdiff : (Finset.range b \ G).card = b - G.card := by
-        rw [Finset.card_sdiff hG_sub_rng, Finset.card_range]
+        rw [Finset.card_sdiff_of_subset hG_sub_rng, Finset.card_range]
       simp [BadDigits, Fintype.card_piFinset, hsdiff]
     have hfrac : ((b - G.card : ℕ) : ℝ) / (b : ℝ) ≤ 23 / 24 := by
       have hG_le_b : G.card ≤ b := by

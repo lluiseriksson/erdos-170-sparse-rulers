@@ -247,7 +247,7 @@ theorem fold_cyclic_coord
         · rfl
       have hBadR_card : BadR.card = v - Good.card := by
         have hsubG : Good ⊆ Finset.range v := fun r hr => Finset.mem_range.mpr (hGood_lt r hr)
-        rw [Finset.card_sdiff hsubG, Finset.card_range]
+        rw [Finset.card_sdiff_of_subset hsubG, Finset.card_range]
       calc E2.card ≤ _ := Finset.card_le_card hsub
         _ ≤ _ := Finset.card_image_le
         _ = n * (v - Good.card) * h * Fintype.card G' := by simp [Finset.card_product, hBadR_card]
@@ -453,7 +453,7 @@ theorem patch_exceptional_distances
     · -- d lies in a good band: t < n' - 1, t ∉ E', t + 1 ∉ E'
       have hnot_cond : ¬ (t = n' - 1 ∨ t ∈ E' ∨ t + 1 ∈ E') := fun h =>
         hbad (Finset.mem_filter.mpr ⟨Finset.mem_range.mpr ht_lt, h⟩)
-      push_neg at hnot_cond
+      push Not at hnot_cond
       obtain ⟨ht_ne, ht_nE, ht1_nE⟩ := hnot_cond
       obtain ⟨u1, hu1, u2, hu2, hu_diff⟩ := hP_rep r hr_lt false
       let c_bit := c r false

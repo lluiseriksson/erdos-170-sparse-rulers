@@ -46,11 +46,13 @@ lemma exists_axis_diff_basis (h : ℕ) (hh : 1 ≤ h) :
   let s := Nat.sqrt h + 1
   have hs_pos : 0 < s := Nat.succ_pos _
   have hs2 : h < s * s := Nat.lt_succ_sqrt h
-  let A1 : Finset (ZMod h) := (Finset.range s).image (fun r => - (r : ZMod h))
-  let A2 : Finset (ZMod h) := (Finset.range s).image (fun q => ((q * s : ℕ) : ZMod h))
+  let A1 : Finset (ZMod h) := (Finset.range s).image (fun r : ℕ => - (r : ZMod h))
+  let A2 : Finset (ZMod h) := (Finset.range s).image (fun q : ℕ => ((q * s : ℕ) : ZMod h))
   refine ⟨A1 ∪ A2, ?_, ?_⟩
   · calc (A1 ∪ A2).card ≤ A1.card + A2.card := Finset.card_union_le _ _
-      _ ≤ s + s := Nat.add_le_add Finset.card_image_le Finset.card_image_le
+      _ ≤ s + s := Nat.add_le_add
+          (Finset.card_image_le.trans (by rw [Finset.card_range]))
+          (Finset.card_image_le.trans (by rw [Finset.card_range]))
       _ = 2 * s := by omega
   · intro z
     haveI : NeZero h := ⟨by omega⟩
@@ -91,7 +93,7 @@ lemma exists_ruzsa_cyclic_basis (u : ℕ) (hu : u.Prime) (hu3 : 3 ≤ u) :
     rw [orderOf_eq_card_of_forall_mem_zpowers hg, Nat.card_eq_fintype_card, Fintype.card_units, ZMod.card]
   -- Ruzsa set: {(i, g^i) : 0 ≤ i < u - 1}
   let S_main : Finset (ZMod (u * (u - 1))) :=
-    (Finset.range (u - 1)).image (fun i => e.symm ((i : ZMod (u - 1)), ((g ^ i : (ZMod u)ˣ) : ZMod u)))
+    (Finset.range (u - 1)).image (fun i : ℕ => e.symm ((i : ZMod (u - 1)), ((g ^ i : (ZMod u)ˣ) : ZMod u)))
   -- Axis completions
   obtain ⟨Ax1, hAx1_card, hAx1_cov⟩ := exists_axis_diff_basis (u - 1) hu1_pos
   obtain ⟨Ax2, hAx2_card, hAx2_cov⟩ := exists_axis_diff_basis u (by omega)
@@ -103,13 +105,13 @@ lemma exists_ruzsa_cyclic_basis (u : ℕ) (hu : u.Prime) (hu3 : 3 ≤ u) :
         ≤ S_main.card + (S1.card + S2.card) :=
           (Finset.card_union_le _ _).trans (Nat.add_le_add_left (Finset.card_union_le _ _) _)
       _ ≤ (u - 1) + (Ax1.card + Ax2.card) :=
-          Nat.add_le_add Finset.card_image_le (Nat.add_le_add Finset.card_image_le Finset.card_image_le)
+          Nat.add_le_add (Finset.card_image_le.trans (by rw [Finset.card_range]))
+            (Nat.add_le_add Finset.card_image_le Finset.card_image_le)
       _ ≤ u + 4 * (Nat.sqrt u + 1) := by omega
   · intro z
-    obtain ⟨a, t⟩ := e z
+    rcases hze0 : e z with ⟨a, t⟩
     have hze : z = e.symm (a, t) := by
-      have h1 : e z = (a, t) := rfl
-      rw [← h1, RingEquiv.symm_apply_apply]
+      rw [← hze0, RingEquiv.symm_apply_apply]
     by_cases ha : a = 0
     · -- On vertical axis {0} × ZMod u
       obtain ⟨t1, ht1, t2, ht2, hdiff⟩ := hAx2_cov t
@@ -130,7 +132,7 @@ lemma exists_ruzsa_cyclic_basis (u : ℕ) (hu : u.Prime) (hu3 : 3 ≤ u) :
         have hav_lt : av < u - 1 := ZMod.val_lt a
         have hav_pos : 0 < av := by
           by_contra h0
-          have hav0 : av = 0 := by omega
+          have hav0 : a.val = 0 := by omega
           apply ha
           rw [← ZMod.natCast_zmod_val a, hav0, Nat.cast_zero]
         have hga_ne1 : (g ^ av : (ZMod u)ˣ) ≠ 1 := by
@@ -159,14 +161,15 @@ lemma exists_ruzsa_cyclic_basis (u : ℕ) (hu : u.Prime) (hu3 : 3 ≤ u) :
           rw [← hk]
           have hpos : (0 : ℤ) < (u - 1 : ℤ) := by omega
           have hmod : (j : ℤ) = k % (u - 1 : ℤ) := Int.toNat_of_nonneg (Int.emod_nonneg k hpos.ne')
-          rw [← zpow_natCast, hmod, zpow_mod_orderOf, hord]
+          have hcast_ord : (orderOf g : ℤ) = (u - 1 : ℤ) := by rw [hord]; omega
+          rw [← zpow_natCast, hmod, ← hcast_ord, zpow_mod_orderOf]
         -- Put i = (j + av) % (u - 1)
         let i : ℕ := (j + av) % (u - 1)
         have hi_lt : i < u - 1 := Nat.mod_lt _ (by omega)
         refine ⟨e.symm ((i : ZMod (u - 1)), ((g ^ i : (ZMod u)ˣ) : ZMod u)),
-                Finset.mem_union_left _ (Finset.mem_image_of_mem _ (Finset.mem_range.mpr hi_lt)),
+                Finset.mem_union_left _ (Finset.mem_image.mpr ⟨i, Finset.mem_range.mpr hi_lt, rfl⟩),
                 e.symm ((j : ZMod (u - 1)), ((g ^ j : (ZMod u)ˣ) : ZMod u)),
-                Finset.mem_union_left _ (Finset.mem_image_of_mem _ (Finset.mem_range.mpr hj_lt)), ?_⟩
+                Finset.mem_union_left _ (Finset.mem_image.mpr ⟨j, Finset.mem_range.mpr hj_lt, rfl⟩), ?_⟩
         rw [← map_sub, hze]
         congr 1
         ext
@@ -234,6 +237,7 @@ lemma exists_good_translate (b : ℕ) (hb : 24 ≤ b)
     haveI : NeZero b := ⟨by omega⟩
     have hval := congrArg ZMod.val hcong
     rw [ZMod.val_natCast_of_lt (Nat.mod_lt _ (by omega)), ZMod.val_natCast_of_lt hsy_lt] at hval
+    dsimp only [shift] at *
     omega
   -- Among t ∈ {0, k0, 2*k0}, at most one puts shift t y ≥ b - k0!
   have hatmost1 : ∀ (y : ℕ), y < b →
@@ -247,8 +251,8 @@ lemma exists_good_translate (b : ℕ) (hb : 24 ≤ b)
     have hpair : ∀ (a c : ℕ), a < c → c ≤ 2 → shift (a * k0) y ≥ b - k0 → shift (c * k0) y ≥ b - k0 → False := by
       intro a c hac hc ha_ge hc_ge
       -- shift (a*k0) y ∈ [b - k0, b), adding (c - a)*k0 ∈ {k0, 2*k0} wraps into [0, 2*k0) < b - k0!
-      have hd1 : k0 ≤ (c - a) * k0 := by nlinarith
-      have hd2 : (c - a) * k0 ≤ 2 * k0 := by nlinarith
+      have hd1 : k0 ≤ (c - a) * k0 := by have : 1 ≤ c - a := by omega; nlinarith
+      have hd2 : (c - a) * k0 ≤ 2 * k0 := by have : c - a ≤ 2 := by omega; nlinarith
       have hsum : shift (c * k0) y = (shift (a * k0) y + (c - a) * k0) % b := by
         simp only [shift]
         rw [Nat.mod_add_mod]
@@ -258,13 +262,13 @@ lemma exists_good_translate (b : ℕ) (hb : 24 ≤ b)
         omega
       have hge_b : b ≤ shift (a * k0) y + (c - a) * k0 := by omega
       have hlt_2b : shift (a * k0) y + (c - a) * k0 < 2 * b := by
-        have := Nat.mod_lt (y + a * k0) (by omega : 0 < b)
+        have hlt_a : shift (a * k0) y < b := Nat.mod_lt (y + a * k0) (by omega)
         omega
       have hmod_eq : (shift (a * k0) y + (c - a) * k0) % b = shift (a * k0) y + (c - a) * k0 - b := by
         have h1 := Nat.mod_eq_sub_mod hge_b
         rw [h1, Nat.mod_eq_of_lt (by omega)]
       rw [hsum, hmod_eq] at hc_ge
-      have := Nat.mod_lt (y + a * k0) (by omega : 0 < b)
+      have hlt_a : shift (a * k0) y < b := Nat.mod_lt (y + a * k0) (by omega)
       omega
     rcases hcase with ⟨h1', h2'⟩ | ⟨h1', h2'⟩ | ⟨h1', h2'⟩ | ⟨h1', h2'⟩ | ⟨h1', h2'⟩ | ⟨h1', h2'⟩
     · exact hpair 0 1 (by omega) (by omega) (h1' ▸ h1) (h2' ▸ h2)
@@ -296,10 +300,10 @@ lemma exists_good_translate (b : ℕ) (hb : 24 ≤ b)
       omega
     obtain ⟨t, _, ht_not⟩ := Finset.exists_mem_notMem_of_card_lt_card hlt
     have ht0 : shift (t.1 * k0) y0 < b - k0 := by
-      by_contra hge; push_neg at hge
+      by_contra hge; push Not at hge
       exact ht_not (Finset.mem_union_left _ (Finset.mem_filter.mpr ⟨Finset.mem_univ t, hge⟩))
     have ht1 : shift (t.1 * k0) y1 < b - k0 := by
-      by_contra hge; push_neg at hge
+      by_contra hge; push Not at hge
       exact ht_not (Finset.mem_union_right _ (Finset.mem_filter.mpr ⟨Finset.mem_univ t, hge⟩))
     refine ⟨t, Finset.mem_filter.mpr ⟨hr, ?_, ?_⟩⟩
     · exact ⟨shift (t.1 * k0) x0, Finset.mem_image_of_mem _ hx0,
@@ -319,7 +323,7 @@ lemma exists_good_translate (b : ℕ) (hb : 24 ≤ b)
       _ ≤ ∑ t : Fin 3, (goodFor t).card := Finset.card_biUnion_le
   have hex_t : ∃ t : Fin 3, b ≤ 24 * (goodFor t).card := by
     by_contra hall
-    push_neg at hall
+    push Not at hall
     have hlt : 24 * ∑ t : Fin 3, (goodFor t).card < 3 * b := by
       have h1 : ∑ t : Fin 3, 24 * (goodFor t).card < ∑ _t : Fin 3, b :=
         Finset.sum_lt_sum_of_nonempty Finset.univ_nonempty (fun t _ => hall t)
@@ -340,7 +344,8 @@ lemma exists_good_translate (b : ℕ) (hb : 24 ≤ b)
     have hcong : (((shift (t.1 * k0) x0 + b - shift (t.1 * k0) y0) % b : ℕ) : ZMod b) = (r : ZMod b) := by
       rw [ZMod.natCast_mod]
       have hle : shift (t.1 * k0) y0 ≤ shift (t.1 * k0) x0 + b := by
-        have := Nat.mod_lt (y0 + t.1 * k0) (by omega : 0 < b); omega
+        have hlt_y0 : shift (t.1 * k0) y0 < b := Nat.mod_lt (y0 + t.1 * k0) (by omega)
+        omega
       rw [Nat.cast_sub hle, Nat.cast_add, ZMod.natCast_self, add_zero]
       simp only [shift, ZMod.natCast_mod, Nat.cast_add]
       have hxy : ((x0 + b - y0 : ℕ) : ZMod b) = (r : ZMod b) := by

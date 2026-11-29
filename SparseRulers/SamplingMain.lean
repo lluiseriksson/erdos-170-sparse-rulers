@@ -347,7 +347,7 @@ theorem parabola_labeled_set (q p : ℕ) [Fact q.Prime] [Fact p.Prime]
         by_cases hC_ge : ξ ≤ C ω
         · have : 1 ≤ C ω / ξ := (one_le_div hξ_pos).mpr hC_ge
           linarith
-        · push_neg at hC_ge
+        · push Not at hC_ge
           have hZ_le_μξ : Z ω ≤ μ - ξ := by linarith
           have hsq : ξ ^ 2 ≤ (Z ω - μ) ^ 2 := by nlinarith
           have : 1 ≤ (Z ω - μ) ^ 2 / ξ ^ 2 := (one_le_div (by positivity)).mpr hsq

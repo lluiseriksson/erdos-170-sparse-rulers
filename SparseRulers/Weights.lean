@@ -207,10 +207,8 @@ theorem lp_bound : ∀ i < N, ∀ e < 2, minLHS ≤ lhs e i := by
   have hbi : c0 * bIndicator (i : ℤ) = if idxA ≤ i ∧ i < N then c0 else 0 := by
     unfold bIndicator
     by_cases hcond : idxA ≤ i ∧ i < N
-    · have hz : (idxA : ℤ) ≤ (i : ℤ) ∧ (i : ℤ) < (N : ℤ) := by omega
-      simp [hcond, hz]
-    · have hz : ¬ ((idxA : ℤ) ≤ (i : ℤ) ∧ (i : ℤ) < (N : ℤ)) := by omega
-      simp [hcond, hz]
+    · simp [hcond]
+    · simp [hcond]
   rw [hbi]
   exact h1
 
