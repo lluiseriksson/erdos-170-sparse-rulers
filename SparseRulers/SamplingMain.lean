@@ -381,10 +381,13 @@ private lemma per_target_fail_bound (q p : ℕ) [Fact q.Prime] [Fact p.Prime]
       rw [Finset.sum_ite, Finset.sum_const_zero, add_zero, Finset.sum_const, nsmul_eq_mul, mul_one]
       congr 1; congr 1
       ext b
-      simp only [distinctB, Zb, Finset.mem_filter, Finset.card_pos, Finset.Nonempty]
+      simp only [distinctB, Zb, Finset.mem_filter]
       constructor
-      · rintro ⟨hb, i, hi⟩; exact ⟨hb, i, Finset.mem_filter.mpr ⟨Finset.mem_univ i, hi⟩⟩
-      · rintro ⟨hb, i, hi⟩; exact ⟨hb, i, (Finset.mem_filter.mp hi).2⟩
+      · rintro ⟨hb, i, hi⟩
+        exact ⟨hb, Finset.card_pos.mpr ⟨i, Finset.mem_filter.mpr ⟨Finset.mem_univ i, hi⟩⟩⟩
+      · rintro ⟨hb, hpos⟩
+        obtain ⟨i, hi⟩ := Finset.card_pos.mp hpos
+        exact ⟨hb, i, (Finset.mem_filter.mp hi).2⟩
     rw [hdist_sum]
     simp only [C, ← Finset.sum_add_distrib]
     refine Finset.sum_le_sum fun b _ => ?_
@@ -578,7 +581,7 @@ private lemma omitted_targets_bound (q p : ℕ) [Fact q.Prime] [Fact p.Prime]
     have heq : ((intTargets q p \ Dgood).card : ℝ) =
         ∑ D ∈ intTargets q p, if (distinctB q p posOf D ω).card ≤ q then (1 : ℝ) else 0 := by
       rw [Finset.sum_ite, Finset.sum_const_zero, add_zero, Finset.sum_const, nsmul_eq_mul, mul_one]
-      congr 1; congr 1; ext D; simp [Dgood]
+      congr 1; congr 1; ext D; simp [Dgood]; tauto
     rw [heq]; exact hω
   have hbad_le : ((allTargets p \ Dgood).card : ℝ) ≤
       ((nParam p : ℝ) * (p : ℝ)) / ((10 ^ 20 : ℕ) : ℝ) := by
@@ -878,7 +881,6 @@ theorem parabola_labeled_set (q p : ℕ) [Fact q.Prime] [Fact p.Prime]
         (Finset.univ.filter (fun v : V => v ∈ W)).card = q ^ Module.finrank (ZMod q) W := by
       intro W
       rw [← Fintype.card_subtype (fun v : V => v ∈ W)]
-      change Fintype.card W = q ^ Module.finrank (ZMod q) W
       rw [Fintype.card_congr (Module.finBasis (ZMod q) W).equivFun.toEquiv,
         Fintype.card_fun, Fintype.card_fin, ZMod.card]
     have hSbase_card : Sbase.card ≤ (baseline p).card * q ^ h := by
