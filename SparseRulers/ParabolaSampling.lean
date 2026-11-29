@@ -546,7 +546,13 @@ private lemma eligiblePos_IE_overlap (q p : ℕ) [Fact p.Prime] [NeZero p]
   have h1 := hbnd _ (Finset.inter_subset_left.trans hE0_sub)
   have h2 := hbnd _ (Finset.inter_subset_left.trans hE0_sub)
   have h3 := hbnd _ (Finset.inter_subset_left.trans hEup_sub)
-  nlinarith
+  have h1' : (E0 ∩ Eup).sum (fun y => tWeight q p y.1) ≤ 1 * rMax q p :=
+    h1.trans (Nat.mul_le_mul_right _ hI1)
+  have h2' : (E0 ∩ Edn).sum (fun y => tWeight q p y.1) ≤ 1 * rMax q p :=
+    h2.trans (Nat.mul_le_mul_right _ hI2)
+  have h3' : (Eup ∩ Edn).sum (fun y => tWeight q p y.1) ≤ 5 * rMax q p :=
+    h3.trans (Nat.mul_le_mul_right _ hI3)
+  omega
 
 /-- Helper 2 for `H_D_lower_bound`: lower bound on `Eup.sum + Edn.sum` in terms of `S 0 i`, `S 1 i`,
 and the extra-weight indicator `bIndicator i`. -/
@@ -629,9 +635,9 @@ theorem H_D_lower_bound (q p : ℕ) [Fact p.Prime] [NeZero p] (hq : 10 ^ 40 ≤ 
       M * ((eligiblePos p d a).sum (fun y => tWeight q p y.1) + 8 * rMax q p) := by
   classical
   have hp10 : 10 ^ 10 ≤ p := by
-    have : 10 ^ 10 ≤ 10 ^ 40 * q ^ 2 := by nlinarith
+    have : 10 ^ 10 ≤ 10 ^ 40 * q ^ 2 := by nlinarith only [hq]
     omega
-  have hell_pos : 1 ≤ ellParam q := by unfold ellParam; nlinarith
+  have hell_pos : 1 ≤ ellParam q := by unfold ellParam; nlinarith only [hq]
   have hd_lt_n : d < nParam p := by have := hd.1; omega
   let m := mParam p
   have hm_pos : 0 < m := by
@@ -656,7 +662,9 @@ theorem H_D_lower_bound (q p : ℕ) [Fact p.Prime] [NeZero p] (hq : 10 ^ 40 ≤ 
     unfold tWeight
     have : ellParam q * w i ≤ ellParam q * w (d / mParam p) + extraCoeff * mParam p * (if d < ellParam q then 1 else 0) :=
       Nat.le_add_right _ _
-    nlinarith
+    calc p * ellParam q * w i = p * (ellParam q * w i) := by ring
+      _ ≤ p * (ellParam q * w (d / mParam p) + extraCoeff * mParam p * (if d < ellParam q then 1 else 0)) :=
+          Nat.mul_le_mul_left p this
   have hlp0 : minLHS ≤ lhs 0 i := lp_bound i hi_lt 0 (by decide)
   have hlp1 : minLHS ≤ lhs 1 i := lp_bound i hi_lt 1 (by decide)
   have hlp_comb : m * minLHS ≤ (m - r) * lhs 0 i + r * lhs 1 i := by

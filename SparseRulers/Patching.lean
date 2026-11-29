@@ -133,8 +133,8 @@ theorem fold_cyclic_coord
         exact ht_diff
       rw [Int.ModEq, Int.emod_eq_emod_iff_emod_sub_eq_zero] at hcong
       obtain ⟨k, hk⟩ := Int.dvd_of_emod_eq_zero hcong
-      have hk_lt : k < 1 := by nlinarith
-      have hk_gt : -2 < k := by nlinarith
+      have hk_lt : k < 1 := by nlinarith only [ht1, ht2, hs_lt, hh, hk]
+      have hk_gt : -2 < k := by nlinarith only [ht1, ht2, hs_lt, hh, hk]
       have hk_range : k = 0 ∨ k = -1 := by omega
       rcases hk_range with rfl | rfl
       · left; linarith
@@ -512,9 +512,9 @@ theorem patch_exceptional_distances
       have hmul : J * (v / s0) < s0 := by
         have h1 : (J * (v / s0)) * s0 ≤ J * v := by
           rw [mul_assoc]; exact Nat.mul_le_mul_left J (Nat.div_mul_le_self v s0)
-        nlinarith
+        nlinarith only [h1, hs0_sq_gt]
       have hB : Block.card = s0 := Finset.card_range s0
-      nlinarith
+      nlinarith only [hmul, hB, hEnd_card, hJ_le_s0]
     have hA_le : A.card ≤ S'.card * P.card + 3 * s0 := by
       calc A.card ≤ A0.card + (Block ∪ Endpoints).card := Finset.card_union_le _ _
         _ ≤ A0.card + (Block.card + Endpoints.card) := Nat.add_le_add_left (Finset.card_union_le _ _) _

@@ -72,6 +72,37 @@ lemma exists_ticket_map (q p : ℕ) [NeZero p] (hell : ellParam q ≤ nParam p) 
       exact ⟨⟨⟨y, hy⟩, b⟩, Finset.mem_filter.mpr ⟨Finset.mem_univ _, rfl⟩, rfl⟩
   exact hfib
 
+/-- Arithmetic helper 1: lower bound on expected hits `μ ≥ (5001/5000) * q`. -/
+private lemma mu_lower_arith {p ell ad q : ℝ} (hp : 0 < p) (hell : (10 ^ 80 : ℝ) ≤ ell)
+    (hq : 0 < q) (had : (1200296 / 120 : ℝ) * p * ell - 48000 * p ≤ ad) :
+    ((5001 : ℝ) / 5000) * q * ((10000 : ℝ) * p * ell) ≤ q * ad := by
+  have h1 : (10002 : ℝ) * p * ell ≤ ad := by
+    have hpe : (48000 : ℝ) * p ≤ (48000 / 10 ^ 80 : ℝ) * p * ell := by
+      have : (48000 : ℝ) ≤ (48000 / 10 ^ 80 : ℝ) * ell := by linarith
+      nlinarith only [hp, this]
+    nlinarith only [had, hpe, hp, hell]
+  nlinarith only [hq, h1, hp, hell]
+
+/-- Arithmetic helper 2: omitted target fraction bound `((ell + 5) * p) ≤ n * p / (2 * 10^20)`. -/
+private lemma bad_frac_arith {p ell m n : ℝ} (hp : 0 < p) (hell : (10 ^ 40 : ℝ) ≤ ell)
+    (hpe : (10 ^ 40 : ℝ) * ell ≤ p) (hpm : p ≤ 120 * m) (hn : n = 420 * m) :
+    (ell + 5) * p * (2 * (10 : ℝ) ^ 20) ≤ n * p := by
+  have h1 : (ell + 5) * (2 * (10 : ℝ) ^ 20) ≤ n := by linarith
+  nlinarith only [hp, h1]
+
+/-- Arithmetic helper 3: squared normalized mark count bound `(p + 270*m + 1524873*s)^2 ≤ 1.70875^2 * (2 * 420 * m * p)`. -/
+private lemma sigma_sq_arith {p m s : ℝ} (hp_big : (10 ^ 120 : ℝ) ≤ p)
+    (hp_le : p ≤ 120 * m) (hm_le : 120 * m ≤ p + 1200000) (hm_eq : m = 10000 * s) :
+    (p + 270 * m + 1524873 * s) ^ 2 ≤ ((170875 : ℝ) / 100000) ^ 2 * (2 * (420 * m) * p) := by
+  have hm_big : (10 ^ 110 : ℝ) ≤ m := by linarith
+  have hlhs : p + 270 * m + 1524873 * s ≤ (5424873 / 10000 : ℝ) * m := by linarith
+  have hlhs_nn : 0 ≤ p + 270 * m + 1524873 * s := by linarith
+  have hsq1 : (p + 270 * m + 1524873 * s) ^ 2 ≤ ((5424873 / 10000 : ℝ) * m) ^ 2 := by
+    nlinarith only [hlhs, hlhs_nn]
+  have hrhs : (2 * 420 * m) * (120 * m - 1200000) ≤ 2 * (420 * m) * p := by
+    nlinarith only [hm_le, hm_big]
+  nlinarith only [hsq1, hrhs, hm_big]
+
 /-- **Main Result of Section 2:**
 For primes `q ≥ 10^40` and `p ≥ 10^40 * q^2`, there exists a labeled mark set
 `S ⊆ [n] × (ZMod p × ZMod 2 × (Fin (2 * h) → ZMod q))` with `10^30 ≤ n`, `1 ≤ h`,
@@ -100,7 +131,10 @@ theorem parabola_labeled_set (q p : ℕ) [Fact q.Prime] [Fact p.Prime]
   let k := kParam q p
   let T := totalTickets q p
   have hs_pos : 1 ≤ s := by unfold s sParam; omega
-  have hm_pos : 1 ≤ m := by unfold m mParam scale; nlinarith
+  have hm_pos : 1 ≤ m := by
+    change 1 ≤ scale * s
+    unfold scale
+    omega
   have hm_bounds := mParam_bounds p
   have hp_ge120 : 10 ^ 120 ≤ p := by
     have hq2 : 10 ^ 80 ≤ q ^ 2 := by
@@ -116,21 +150,32 @@ theorem parabola_labeled_set (q p : ℕ) [Fact q.Prime] [Fact p.Prime]
   have hell_le_n : ell ≤ n := by
     have h1 : ell = q ^ 2 := rfl
     have h2 : p ≤ 120 * m := hm_bounds.1
-    unfold n nParam N; nlinarith
+    have h3 : q ^ 2 ≤ p := by nlinarith only [hp]
+    unfold n nParam N; omega
   have hT_pos : 1 ≤ T := by
     unfold T totalTickets kTot ellParam
-    have : 1 ≤ q ^ 2 := by nlinarith
-    have : 1 ≤ p := hp_pos
-    nlinarith
-  have hk_pos : 1 ≤ k := by unfold k kParam kTot; nlinarith
+    have hq2 : 1 ≤ q ^ 2 := Nat.one_le_pow 2 q hq_pos
+    have h1 : 1 ≤ 1524873 * m := by omega
+    have h2 : 1 ≤ 1524873 * m * p := Nat.one_le_mul h1 hp_pos
+    exact Nat.one_le_mul h2 hq2
+  have hk_pos : 1 ≤ k := by
+    change 1 ≤ kTot * s * q
+    unfold kTot
+    have h1 : 1 ≤ 1524873 * s := by omega
+    exact Nat.one_le_mul h1 hq_pos
+  have hT_r_pos : (0 : ℝ) < (T : ℝ) := by positivity
+  have hq_r_pos : (0 : ℝ) < (q : ℝ) := by positivity
+  have hp_r_pos : (0 : ℝ) < (p : ℝ) := by positivity
+  have hell_r_pos : (0 : ℝ) < (ell : ℝ) := by unfold ell ellParam; positivity
   -- Step 1: Ticket map posOf : Fin T → ℕ × ZMod p
   obtain ⟨posOf, hpos_mem, hpos_fib⟩ := exists_ticket_map q p hell_le_n
   -- Useful upper bound on rMax: rMax q p ≤ 6000 * p
   have hrMax_le : rMax q p ≤ 6000 * p := by
     unfold rMax wMax extraCoeff M c0 ellParam
     have h1 : 120 * m ≤ p + 1200000 := hm_bounds.2
-    have h2 : q ^ 2 ≤ p := by nlinarith
-    nlinarith
+    have h2 : q ^ 2 ≤ p := by nlinarith only [hp]
+    have h3 : 10 ^ 120 ≤ p := hp_ge120
+    omega
   -- All targets and interior targets in [n] × ZMod p
   let allTargets : Finset (ℕ × ZMod p) := Finset.range n ×ˢ (Finset.univ : Finset (ZMod p))
   let intTargets : Finset (ℕ × ZMod p) := allTargets.filter (fun D => isInterior q p D.1)
@@ -221,8 +266,14 @@ theorem parabola_labeled_set (q p : ℕ) [Fact q.Prime] [Fact p.Prime]
             simpa [n, nParam, m, mul_comm] using hy1
           have hw := w_le_max (y.1 / m) hdiv
           unfold tWeight rMax
-          have : (if y.1 < ellParam q then 1 else 0) ≤ 1 := by split_ifs <;> omega
-          nlinarith
+          have hif : (if y.1 < ellParam q then 1 else 0) ≤ 1 := by split_ifs <;> omega
+          have h1 : ellParam q * w (y.1 / mParam p) ≤ wMax * ellParam q := by
+            rw [mul_comm (ellParam q)]; exact Nat.mul_le_mul_right _ hw
+          have h2 : extraCoeff * mParam p * (if y.1 < ellParam q then 1 else 0) ≤ extraCoeff * mParam p := by
+            calc extraCoeff * mParam p * (if y.1 < ellParam q then 1 else 0)
+                ≤ extraCoeff * mParam p * 1 := Nat.mul_le_mul_left _ hif
+              _ = extraCoeff * mParam p := mul_one _
+          omega
       _ = posSet.card * rMax q p := by simp
       _ ≤ 2 * rMax q p := Nat.mul_le_mul_right _ hposSet_card
 
@@ -239,10 +290,6 @@ theorem parabola_labeled_set (q p : ℕ) [Fact q.Prime] [Fact p.Prime]
         ((T ^ k : ℕ) : ℝ) * ((10000400000 : ℝ) / (q : ℝ)) := by
     intro D hD
     have hD_int : isInterior q p D.1 := (Finset.mem_filter.mp hD).2
-    have hT_r_pos : (0 : ℝ) < (T : ℝ) := by positivity
-    have hq_r_pos : (0 : ℝ) < (q : ℝ) := by positivity
-    have hp_r_pos : (0 : ℝ) < (p : ℝ) := by positivity
-    have hell_r_pos : (0 : ℝ) < (ell : ℝ) := by unfold ell ellParam; positivity
     -- Exact ratio k / T = q / (scale * p * ell)
     have hkT : (k : ℝ) / (T : ℝ) = (q : ℝ) / ((scale : ℝ) * (p : ℝ) * (ell : ℝ)) := by
       have hk_r : (k : ℝ) = (kTot : ℝ) * (s : ℝ) * (q : ℝ) := by simp [k, kParam, s]
@@ -261,24 +308,22 @@ theorem parabola_labeled_set (q p : ℕ) [Fact q.Prime] [Fact p.Prime]
       have hHD_r : (minLHS : ℝ) * (p : ℝ) * (ell : ℝ) ≤
           (M : ℝ) * (((AD D).card : ℝ) + 8 * (rMax q p : ℝ)) := by exact_mod_cast hHD
       have hrMax_r : (rMax q p : ℝ) ≤ 6000 * (p : ℝ) := by exact_mod_cast hrMax_le
-      have hAD_lo : ((minLHS : ℝ) / (M : ℝ)) * (p : ℝ) * (ell : ℝ) - 48000 * (p : ℝ) ≤ ((AD D).card : ℝ) := by
-        have hM_pos : (0 : ℝ) < (M : ℝ) := by unfold M; norm_num
-        nlinarith
+      have hmin : (minLHS : ℝ) = 1200296 := by unfold minLHS; norm_num
+      have hM : (M : ℝ) = 120 := by unfold M; norm_num
+      have hsc : (scale : ℝ) = 10000 := by unfold scale; norm_num
+      rw [hmin, hM] at hHD_r
+      have hAD_lo : ((1200296 : ℝ) / 120) * (p : ℝ) * (ell : ℝ) - 48000 * (p : ℝ) ≤ ((AD D).card : ℝ) := by
+        linarith
       have hμ_eq : μ = (q : ℝ) * ((AD D).card : ℝ) / ((scale : ℝ) * (p : ℝ) * (ell : ℝ)) := by
         calc μ = ((k : ℝ) / (T : ℝ)) * ((AD D).card : ℝ) := by ring
           _ = ((q : ℝ) / ((scale : ℝ) * (p : ℝ) * (ell : ℝ))) * ((AD D).card : ℝ) := by rw [hkT]
           _ = (q : ℝ) * ((AD D).card : ℝ) / ((scale : ℝ) * (p : ℝ) * (ell : ℝ)) := by ring
-      rw [hμ_eq, le_div_iff₀ (by positivity : (0 : ℝ) < (scale : ℝ) * (p : ℝ) * (ell : ℝ))]
+      rw [hμ_eq, le_div_iff₀ (by positivity : (0 : ℝ) < (scale : ℝ) * (p : ℝ) * (ell : ℝ)), hsc]
       have hell_big : (10 ^ 80 : ℝ) ≤ (ell : ℝ) := by
         have : (10 ^ 40 : ℕ) ^ 2 ≤ q ^ 2 := Nat.pow_le_pow_left hq 2
         have h1 : 10 ^ 80 ≤ ell := by simpa [ell, ellParam, ← pow_mul] using this
         exact_mod_cast h1
-      have hmin : (minLHS : ℝ) = 1200296 := by unfold minLHS; norm_num
-      have hM : (M : ℝ) = 120 := by unfold M; norm_num
-      have hsc : (scale : ℝ) = 10000 := by unfold scale; norm_num
-      rw [hmin, hM] at hAD_lo
-      rw [hsc]
-      nlinarith
+      exact mu_lower_arith hp_r_pos hell_big hq_r_pos hAD_lo
     have hμ_pos : 0 < μ := by linarith
     let ξ : ℝ := μ / (100000 : ℝ)
     have hξ_pos : 0 < ξ := by positivity
@@ -327,7 +372,7 @@ theorem parabola_labeled_set (q p : ℕ) [Fact q.Prime] [Fact p.Prime]
         rcases hzb : Zb b ω with _ | _ | m0
         · simp
         · simp
-        · simp; nlinarith
+        · simp only [Nat.add_one_sub_one]; nlinarith only
       have hcast : (Zb b ω : ℝ) ≤ ((if 1 ≤ Zb b ω then 1 else 0 : ℕ) : ℝ) + ((Zb b ω * (Zb b ω - 1) : ℕ) : ℝ) := by
         exact_mod_cast hnat
       split_ifs at hcast ⊢ <;> simpa using hcast
@@ -349,7 +394,7 @@ theorem parabola_labeled_set (q p : ℕ) [Fact q.Prime] [Fact p.Prime]
           linarith
         · push Not at hC_ge
           have hZ_le_μξ : Z ω ≤ μ - ξ := by linarith
-          have hsq : ξ ^ 2 ≤ (Z ω - μ) ^ 2 := by nlinarith
+          have hsq : ξ ^ 2 ≤ (Z ω - μ) ^ 2 := by nlinarith only [hZ_le_μξ, hξ_pos]
           have : 1 ≤ (Z ω - μ) ^ 2 / ξ ^ 2 := (one_le_div (by positivity)).mpr hsq
           linarith
       · rw [if_neg hbad]; linarith
@@ -493,8 +538,7 @@ theorem parabola_labeled_set (q p : ℕ) [Fact q.Prime] [Fact p.Prime]
     rw [hpow20]
     have hterm1 : ((ell : ℝ) + 5) * (p : ℝ) ≤ ((n : ℝ) * (p : ℝ)) / (2 * (10 : ℝ) ^ 20) := by
       rw [le_div_iff₀ (by positivity)]
-      have : ((ell : ℝ) + 5) * (2 * (10 : ℝ) ^ 20) ≤ (n : ℝ) := by nlinarith
-      nlinarith [hp_r_pos]
+      exact bad_frac_arith hp_r_pos hell_big hp_big hn_big hn_eq
     have hterm2 : (intTargets.card : ℝ) * ((10000400000 : ℝ) / (q : ℝ)) ≤ ((n : ℝ) * (p : ℝ)) / (2 * (10 : ℝ) ^ 20) := by
       have hfrac2 : (10000400000 : ℝ) / (q : ℝ) ≤ 1 / (2 * (10 : ℝ) ^ 20) := by
         rw [div_le_div_iff₀ hq_r_pos (by positivity)]
@@ -521,7 +565,7 @@ theorem parabola_labeled_set (q p : ℕ) [Fact q.Prime] [Fact p.Prime]
   -- Extract (q + 1)-matchings on B × Fin k indexed by D : {D // D ∈ Dgood}
   let BType := {b : ℕ × ZMod p // b ∈ baseline p}
   let DType := {D : ℕ × ZMod p // D ∈ Dgood}
-  haveI : Nonempty DType := ⟨⟨Dgood.nonempty.choose, Dgood.nonempty.choose_spec⟩⟩
+  haveI : Nonempty DType := ⟨⟨hDgood_ne.choose, hDgood_ne.choose_spec⟩⟩
   have hmatch_ex : ∀ D : DType, ∃ MD : Finset (BType × Fin k),
       MD.card = q + 1 ∧
       (∀ b1 b2 y, (b1, y) ∈ MD → (b2, y) ∈ MD → b1 = b2) ∧
@@ -596,9 +640,11 @@ theorem parabola_labeled_set (q p : ℕ) [Fact q.Prime] [Fact p.Prime]
       hdisj
   -- Transport V ≃ₗ[ZMod q] (Fin (2 * h) → ZMod q)
   letI := instAdd; letI := instMod; letI := instFD
+  haveI : Finite V := Module.finite_of_finite (ZMod q)
+  letI : Fintype V := Fintype.ofFinite V
   let eV : V ≃ₗ[ZMod q] (Fin (2 * h) → ZMod q) :=
     (Module.finBasis (ZMod q) V).equivFun.trans
-      (LinearEquiv.funCongrLeft (ZMod q) (ZMod q) (finCongr hV_rank))
+      (LinearEquiv.funCongrLeft (ZMod q) (ZMod q) (finCongr hV_rank).symm)
   let G := ZMod p × ZMod 2 × (Fin (2 * h) → ZMod q)
   -- Build labeled mark set S ⊆ [n] × G:
   --   At each baseline mark b ∈ B: put (b.1, (b.2, 0, eV v)) for all v ∈ Psub b
@@ -622,7 +668,9 @@ theorem parabola_labeled_set (q p : ℕ) [Fact q.Prime] [Fact p.Prime]
     rcases Finset.mem_union.mp hx with hb | hp0
     · obtain ⟨b, _, hv⟩ := Finset.mem_biUnion.mp hb
       obtain ⟨v, _, rfl⟩ := Finset.mem_image.mp hv
-      rcases Finset.mem_union.mp b.2 with h0 | hpara
+      have hb2 := b.2
+      unfold baseline at hb2
+      rcases Finset.mem_union.mp hb2 with h0 | hpara
       · have : b.1.1 = 0 := Finset.mem_singleton.mp (Finset.mem_product.mp h0).1
         dsimp only; rw [this]; omega
       · obtain ⟨j, hj, hjEq⟩ := Finset.mem_image.mp hpara
@@ -659,10 +707,8 @@ theorem parabola_labeled_set (q p : ℕ) [Fact q.Prime] [Fact p.Prime]
         Finset.mem_union_left _ (Finset.mem_biUnion.mpr ⟨⟨b2', hb2'⟩, Finset.mem_univ _,
           Finset.mem_image.mpr ⟨-v2, Finset.mem_filter.mpr ⟨Finset.mem_univ _, Submodule.neg_mem _ hv2⟩, rfl⟩⟩),
         h1d, ?_⟩
-      ext
-      · exact h1a
-      · simp
-      · simp only [Prod.snd_sub, map_neg, sub_neg_eq_add, ← map_add, hv12, LinearEquiv.apply_symm_apply]
+      refine Prod.ext h1a (Prod.ext (by simp) ?_)
+      simp only [Prod.snd_sub, map_neg, sub_neg_eq_add, ← map_add, hv12, LinearEquiv.apply_symm_apply]
     · -- Odd target (b2 = 1): use matching pair (b, y) ∈ Mmatch ⟨(d, a), hDgood⟩ with v_target ∈ P b ⊔ R y!
       obtain ⟨⟨b, y⟩, hby_mem, hv_mem⟩ := hcover ⟨(d, a), hDgood⟩ v_target
       obtain ⟨vb, hvb, vy, hvy, hvby⟩ := Submodule.mem_sup.mp hv_mem
@@ -679,10 +725,8 @@ theorem parabola_labeled_set (q p : ℕ) [Fact q.Prime] [Fact p.Prime]
           Finset.mem_union_right _ (Finset.mem_biUnion.mpr ⟨y, Finset.mem_univ _,
             Finset.mem_image.mpr ⟨-vy, Finset.mem_filter.mpr ⟨Finset.mem_univ _, Submodule.neg_mem _ hvy⟩, rfl⟩⟩),
           h1d, ?_⟩
-        ext
-        · exact h1a
-        · decide
-        · simp only [Prod.snd_sub, map_neg, sub_neg_eq_add, ← map_add, hvby, LinearEquiv.apply_symm_apply]
+        refine Prod.ext h1a (Prod.ext (by decide) ?_)
+        simp only [Prod.snd_sub, map_neg, sub_neg_eq_add, ← map_add, hvby, LinearEquiv.apply_symm_apply]
       · -- b.1 + (d, a) = posOf (ω y)  =>  y - b = (d, a), and (1 - 0 : ZMod 2) = 1!
         refine ⟨((posOf (ω y)).1, ((posOf (ω y)).2, 1, eV vy)),
           Finset.mem_union_right _ (Finset.mem_biUnion.mpr ⟨y, Finset.mem_univ _,
@@ -691,10 +735,8 @@ theorem parabola_labeled_set (q p : ℕ) [Fact q.Prime] [Fact p.Prime]
           Finset.mem_union_left _ (Finset.mem_biUnion.mpr ⟨b, Finset.mem_univ _,
             Finset.mem_image.mpr ⟨-vb, Finset.mem_filter.mpr ⟨Finset.mem_univ _, Submodule.neg_mem _ hvb⟩, rfl⟩⟩),
           h1d, ?_⟩
-        ext
-        · exact h1a
-        · decide
-        · simp only [Prod.snd_sub, map_neg, sub_neg_eq_add, ← map_add, add_comm vy vb, hvby, LinearEquiv.apply_symm_apply]
+        refine Prod.ext h1a (Prod.ext (by decide) ?_)
+        simp only [Prod.snd_sub, map_neg, sub_neg_eq_add, ← map_add, add_comm vy vb, hvby, LinearEquiv.apply_symm_apply]
   · -- Normalized mark count bound: σ ≤ 1.70875
     have hSbase_card : Sbase.card ≤ (baseline p).card * q ^ h := by
       calc Sbase.card
@@ -751,19 +793,13 @@ theorem parabola_labeled_set (q p : ℕ) [Fact q.Prime] [Fact p.Prime]
       have hkTot_r : (kTot : ℝ) = 1524873 := by unfold kTot; norm_num
       have hp_big : (10 ^ 120 : ℝ) ≤ (p : ℝ) := by exact_mod_cast hp_ge120
       rw [hNidx, hkTot_r, hn_eq]
-      -- Substitute s = m / 10000 and p ≥ 120 * m - 1200000; pure polynomial check via nlinarith!
-      have hlhs : (p : ℝ) + 270 * (m : ℝ) + 1524873 * (s : ℝ) ≤ (5424873 / 10000 : ℝ) * (m : ℝ) := by
-        nlinarith
-      have hrhs : (2 * 420 * (m : ℝ)) * (120 * (m : ℝ) - 1200000) ≤ 2 * (420 * (m : ℝ)) * (p : ℝ) := by
-        nlinarith
-      have hm_big : (10 ^ 110 : ℝ) ≤ (m : ℝ) := by linarith
-      nlinarith
+      exact sigma_sq_arith hp_big hp_le hm_le hm_eq
     have hmain : (p : ℝ) + ((N - idxA : ℕ) : ℝ) * (m : ℝ) + (kTot : ℝ) * (s : ℝ) ≤
         ((170875 : ℝ) / 100000) * Real.sqrt (2 * (n : ℝ) * (p : ℝ)) := by
       have hsq_rhs : (((170875 : ℝ) / 100000) * Real.sqrt (2 * (n : ℝ) * (p : ℝ))) ^ 2 =
           ((170875 : ℝ) / 100000) ^ 2 * (2 * (n : ℝ) * (p : ℝ)) := by
         rw [mul_pow, Real.sq_sqrt (by positivity)]
-      nlinarith [Real.sqrt_nonneg (2 * (n : ℝ) * (p : ℝ)), hsq_rhs, hmain_sq]
+      nlinarith only [Real.sqrt_nonneg (2 * (n : ℝ) * (p : ℝ)), hsq_rhs, hmain_sq]
     calc (S.card : ℝ)
         ≤ ((p : ℝ) + ((N - idxA : ℕ) : ℝ) * (m : ℝ) + (kTot : ℝ) * (s : ℝ)) * (q : ℝ) ^ h := hS_r
       _ ≤ (((170875 : ℝ) / 100000) * Real.sqrt (2 * (n : ℝ) * (p : ℝ))) * (q : ℝ) ^ h := by gcongr

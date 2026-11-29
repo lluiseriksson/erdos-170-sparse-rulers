@@ -10,7 +10,7 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 15
 
     steps:
       - name: Checkout repository
@@ -32,8 +32,12 @@ jobs:
       - name: Fetch Mathlib cache
         run: lake exe cache get
 
-      - name: Build SparseRulers library
-        run: lake build
+      - name: Build SparseRulers modules
+        run: |
+          for mod in SparseRulers.FiniteProb SparseRulers.Weights SparseRulers.CarryFolding SparseRulers.HyperplaneCover SparseRulers.FoldingAndPatching SparseRulers.Patching SparseRulers.ParabolaSampling SparseRulers.SamplingMain SparseRulers.Main SparseRulers; do
+            echo "=== Building $mod ==="
+            timeout 180 lake build "$mod"
+          done
 
       - name: Verify exact axioms of SparseRulers.restricted_rulers_73_25
         run: |

@@ -365,7 +365,7 @@ theorem restricted_rulers_73_25 :
   rw [hcastN1] at hA_sq
   have hfinal_r : (25 : ℝ) * (A.card : ℝ) ^ 2 ≤ 73 * (N : ℝ) := by
     have hcoeff : (25 : ℝ) * ((170877 : ℝ) / 100000) ^ 2 ≤ 73 - 1 / 1000 := by norm_num
-    nlinarith
+    nlinarith only [hA_sq, hN_ge, hcoeff]
   exact_mod_cast hfinal_r
 
 end SparseRulers
