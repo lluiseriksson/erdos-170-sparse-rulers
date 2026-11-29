@@ -29,8 +29,6 @@ namespace SparseRulers.ParabolaSampling
 
 section Construction
 
-variable (q p : ℕ) [Fact q.Prime] [Fact p.Prime]
-
 /-- Parameters for primes `q ≥ 10^40`, `p ≥ 10^40 * q^2`. -/
 def sParam (p : ℕ) : ℕ := p / (M * scale) + 1
 def mParam (p : ℕ) : ℕ := scale * sParam p
@@ -82,7 +80,7 @@ lemma baseline_card_le (p : ℕ) [NeZero p] :
         ((Finset.Ico (idxA * mParam p) (N * mParam p)).image _).card := Finset.card_union_le _ _
     _ ≤ p + (Finset.Ico (idxA * mParam p) (N * mParam p)).card := by
         have h1 : ({0} ×ˢ (Finset.univ : Finset (ZMod p))).card = p := by
-          simp [Finset.card_product, ZMod.card]
+          simp [ZMod.card]
         rw [h1]
         exact Nat.add_le_add_left Finset.card_image_le p
     _ = p + (N - idxA) * mParam p := by
@@ -150,7 +148,7 @@ lemma sum_tWeight_eq (q p : ℕ) [NeZero p] (hell : ellParam q ≤ nParam p) :
   classical
   rw [Finset.sum_product]
   simp only [Finset.sum_const, Finset.card_univ, ZMod.card, smul_eq_mul]
-  rw [← Finset.sum_mul]
+  rw [← Finset.mul_sum]
   -- Split tWeight into the two sums over Finset.range (nParam p)
   have hsum_j : (Finset.range (nParam p)).sum (tWeight q p) = kTot * mParam p * ellParam q := by
     unfold tWeight
@@ -232,7 +230,10 @@ lemma bin_shift_sum (p d : ℕ) (hd : d < nParam p) :
       (m - r) * S 0 i + r * S 1 i := by
   classical
   intro m i r
-  have hm_pos : 0 < m := by dsimp only [m, mParam, sParam, scale]; omega
+  have hm_pos : 0 < m := by
+    change 0 < scale * (p / (M * scale) + 1)
+    unfold scale
+    positivity
   have hr_lt : r < m := Nat.mod_lt d hm_pos
   have hd_eq : d = i * m + r := (Nat.div_add_mod' d m).symm
   -- Rewrite sum over Finset.range (N * m) as double sum over u < N and t < m (j = u * m + t)
@@ -293,7 +294,10 @@ lemma bin_shift_sum (p d : ℕ) (hd : d < nParam p) :
             constructor <;> intro h <;> nlinarith
           have hhi : ((u + i) * m + (t + r) < N * m) ↔ (u + i < N) := by
             constructor <;> intro h <;> nlinarith
-          rw [hsum_eq]; split_ifs <;> omega
+          rw [hsum_eq]
+          by_cases hcond : idxA ≤ u + i ∧ u + i < N
+          · rw [if_pos ⟨hlo.mpr hcond.1, hhi.mpr hcond.2⟩, if_pos (by omega)]
+          · rw [if_neg (fun h => hcond ⟨hlo.mp h.1, hhi.mp h.2⟩), if_neg (by omega)]
         rw [Finset.sum_congr rfl hconst, Finset.sum_const, smul_eq_mul]
         have hfilt : (Finset.range m).filter (fun t => t < m - r) = Finset.range (m - r) := by
           ext t; simp only [Finset.mem_filter, Finset.mem_range]; omega
@@ -315,7 +319,10 @@ lemma bin_shift_sum (p d : ℕ) (hd : d < nParam p) :
             constructor <;> intro h <;> nlinarith
           have hhi : ((u + i + 1) * m + (t + r - m) < N * m) ↔ (u + i + 1 < N) := by
             constructor <;> intro h <;> nlinarith
-          rw [hsum_eq]; split_ifs <;> omega
+          rw [hsum_eq]
+          by_cases hcond : idxA ≤ u + i + 1 ∧ u + i + 1 < N
+          · rw [if_pos ⟨hlo.mpr hcond.1, hhi.mpr hcond.2⟩, if_pos (by omega)]
+          · rw [if_neg (fun h => hcond ⟨hlo.mp h.1, hhi.mp h.2⟩), if_neg (by omega)]
         rw [Finset.sum_congr rfl hconst, Finset.sum_const, smul_eq_mul]
         have hcard : ((Finset.range m).filter (fun t => ¬ t < m - r)).card = r := by
           have hsum := Finset.card_filter_add_card_filter_not (s := Finset.range m) (p := fun t => t < m - r)
@@ -342,11 +349,15 @@ lemma bin_shift_sum (p d : ℕ) (hd : d < nParam p) :
           have hiff : (idxA * m + d ≤ u * m + t) ↔ ((idxA : ℤ) ≤ (u : ℤ) - (i : ℤ) - 0 ∧ (u : ℤ) - (i : ℤ) - 0 < (N : ℤ)) := by
             rw [hd_eq]
             constructor
-            · intro h; constructor <;> [nlinarith; omega]
+            · intro h
+              have hle : idxA + i ≤ u := by nlinarith
+              omega
             · intro ⟨h1, _⟩
               have h1' : idxA + i ≤ u := by omega
               nlinarith
-          split_ifs <;> [rfl; (exfalso; exact ‹_› (hiff.mp ‹_›)); (exfalso; exact ‹_› (hiff.mpr ‹_›)); rfl]
+          by_cases hc : idxA * m + d ≤ u * m + t
+          · rw [if_pos hc, if_pos (hiff.mp hc)]
+          · rw [if_neg hc, if_neg (fun h => hc (hiff.mpr h))]
         rw [Finset.sum_congr rfl hconst, Finset.sum_const, smul_eq_mul]
         have hcard : ((Finset.range m).filter (fun t => r ≤ t)).card = m - r := by
           have hsum := Finset.card_filter_add_card_filter_not (s := Finset.range m) (p := fun t => t < r)
@@ -369,11 +380,15 @@ lemma bin_shift_sum (p d : ℕ) (hd : d < nParam p) :
           have hiff : (idxA * m + d ≤ u * m + t) ↔ ((idxA : ℤ) ≤ (u : ℤ) - (i : ℤ) - 1 ∧ (u : ℤ) - (i : ℤ) - 1 < (N : ℤ)) := by
             rw [hd_eq]
             constructor
-            · intro h; constructor <;> [nlinarith; omega]
+            · intro h
+              have hle : idxA + i + 1 ≤ u := by nlinarith
+              omega
             · intro ⟨h1, _⟩
               have h1' : idxA + i + 1 ≤ u := by omega
               nlinarith
-          split_ifs <;> [rfl; (exfalso; exact ‹_› (hiff.mp ‹_›)); (exfalso; exact ‹_› (hiff.mpr ‹_›)); rfl]
+          by_cases hc : idxA * m + d ≤ u * m + t
+          · rw [if_pos hc, if_pos (hiff.mp hc)]
+          · rw [if_neg hc, if_neg (fun h => hc (hiff.mpr h))]
         rw [Finset.sum_congr rfl hconst, Finset.sum_const, smul_eq_mul]
         have hfilt : (Finset.range m).filter (fun t => ¬ r ≤ t) = Finset.range r := by
           ext t; simp only [Finset.mem_filter, Finset.mem_range, not_le]; omega
@@ -388,42 +403,34 @@ lemma bin_shift_sum (p d : ℕ) (hd : d < nParam p) :
   ring
 
 /-- Eligible partner positions `y ∈ [n] × ZMod p` for target `D = (d, a)`. -/
+open Classical in
 def eligiblePos (p d : ℕ) [NeZero p] (a : ZMod p) : Finset (ℕ × ZMod p) :=
   (Finset.range (nParam p) ×ˢ (Finset.univ : Finset (ZMod p))).filter fun y =>
     ∃ b ∈ baseline p, (y.1 + d = b.1 ∧ b.2 - y.2 = a) ∨ (b.1 + d = y.1 ∧ y.2 - b.2 = a)
 
-/-- Section 2.1 Ticket Count Inequality:
-`120 * (H_D + 8 * R_max) ≥ minLHS * p * ell` for every interior target `D = (d, a)`. -/
-theorem H_D_lower_bound (q p : ℕ) [Fact p.Prime] [NeZero p] (hq : 10 ^ 40 ≤ q) (hp : 10 ^ 40 * q ^ 2 ≤ p)
-    (d : ℕ) (a : ZMod p) (hd : isInterior q p d) :
-    minLHS * p * ellParam q ≤
-      M * ((eligiblePos p d a).sum (fun y => tWeight q p y.1) + 8 * rMax q p) := by
+/-- Helper 1 for `H_D_lower_bound`: inclusion-exclusion and overlap bound `≤ 8 * rMax` for
+the three explicit eligible subsets `E0`, `Eup`, `Edn`. -/
+private lemma eligiblePos_IE_overlap (q p : ℕ) [Fact p.Prime] [NeZero p]
+    (hp10 : 10 ^ 10 ≤ p) (d : ℕ) (a : ZMod p) (hd_lt_n : d < nParam p) (hd_ndvd : ¬ (p ∣ d)) :
+    let m := mParam p
+    let E0 : Finset (ℕ × ZMod p) := ({d} : Finset ℕ) ×ˢ (Finset.univ : Finset (ZMod p))
+    let Jup : Finset ℕ := (Finset.range (nParam p)).filter (fun j => idxA * m ≤ j + d ∧ j + d < nParam p)
+    let Jdn : Finset ℕ := (Finset.range (nParam p)).filter (fun j => idxA * m + d ≤ j)
+    let Eup : Finset (ℕ × ZMod p) := Jup.image (fun j => (j, ((j + d : ℕ) : ZMod p) ^ 2 - a))
+    let Edn : Finset (ℕ × ZMod p) := Jdn.image (fun j => (j, ((j - d : ℕ) : ZMod p) ^ 2 + a))
+    E0.sum (fun y => tWeight q p y.1) + Eup.sum (fun y => tWeight q p y.1) + Edn.sum (fun y => tWeight q p y.1) ≤
+      (eligiblePos p d a).sum (fun y => tWeight q p y.1) + 8 * rMax q p := by
   classical
-  have hp_pos : 0 < p := (Fact.out : p.Prime).pos
-  have hp10 : 10 ^ 10 ≤ p := by
-    have : 10 ^ 10 ≤ 10 ^ 40 * q ^ 2 := by nlinarith
-    omega
-  have hell_pos : 1 ≤ ellParam q := by unfold ellParam; nlinarith
-  have hd_lt_n : d < nParam p := by have := hd.1; omega
-  let m := mParam p
-  have hm_pos : 0 < m := by dsimp only [m, mParam, sParam, scale]; omega
-  let i := d / m
-  let r := d % m
-  have hi_lt : i < N := by
-    rw [Nat.div_lt_iff_lt_mul hm_pos]
-    simpa [nParam, mul_comm] using hd_lt_n
-  have hr_lt : r < m := Nat.mod_lt d hm_pos
-  have hp_le_Mm : p ≤ M * m := (mParam_bounds p).1
-  -- Three explicit eligible subsets E0, Eup, Edn
-  let E0 : Finset (ℕ × ZMod p) := ({d} : Finset ℕ) ×ˢ (Finset.univ : Finset (ZMod p))
-  let Jup : Finset ℕ := (Finset.range (nParam p)).filter (fun j => idxA * m ≤ j + d ∧ j + d < nParam p)
-  let Jdn : Finset ℕ := (Finset.range (nParam p)).filter (fun j => idxA * m + d ≤ j)
-  let Eup : Finset (ℕ × ZMod p) := Jup.image (fun j => (j, ((j + d : ℕ) : ZMod p) ^ 2 - a))
-  let Edn : Finset (ℕ × ZMod p) := Jdn.image (fun j => (j, ((j - d : ℕ) : ZMod p) ^ 2 + a))
+  intro m E0 Jup Jdn Eup Edn
+  have hm_pos : 0 < m := by
+    change 0 < scale * (p / (M * scale) + 1)
+    unfold scale
+    positivity
   have hE0_sub : E0 ⊆ eligiblePos p d a := by
     intro ⟨j, z⟩ hmem
     have hj : j = d := Finset.mem_singleton.mp (Finset.mem_product.mp hmem).1
     subst hj
+    unfold eligiblePos
     refine Finset.mem_filter.mpr ⟨Finset.mem_product.mpr ⟨Finset.mem_range.mpr hd_lt_n, Finset.mem_univ z⟩,
       (0, z - a), Finset.mem_union_left _ (Finset.mem_product.mpr ⟨Finset.mem_singleton_self 0, Finset.mem_univ _⟩),
       Or.inr ⟨by omega, by ring⟩⟩
@@ -431,6 +438,7 @@ theorem H_D_lower_bound (q p : ℕ) [Fact p.Prime] [NeZero p] (hq : 10 ^ 40 ≤ 
     intro y hy
     obtain ⟨j, hj, rfl⟩ := Finset.mem_image.mp hy
     have hj1 := Finset.mem_filter.mp hj
+    unfold eligiblePos
     refine Finset.mem_filter.mpr ⟨Finset.mem_product.mpr ⟨hj1.1, Finset.mem_univ _⟩,
       (j + d, ((j + d : ℕ) : ZMod p) ^ 2),
       Finset.mem_union_right _ (Finset.mem_image_of_mem _ (Finset.mem_Ico.mpr hj1.2)),
@@ -440,11 +448,11 @@ theorem H_D_lower_bound (q p : ℕ) [Fact p.Prime] [NeZero p] (hq : 10 ^ 40 ≤ 
     obtain ⟨j, hj, rfl⟩ := Finset.mem_image.mp hy
     have hj1 := Finset.mem_filter.mp hj
     have hj_lt : j < nParam p := Finset.mem_range.mp hj1.1
+    unfold eligiblePos
     refine Finset.mem_filter.mpr ⟨Finset.mem_product.mpr ⟨hj1.1, Finset.mem_univ _⟩,
       (j - d, ((j - d : ℕ) : ZMod p) ^ 2),
       Finset.mem_union_right _ (Finset.mem_image_of_mem _ (Finset.mem_Ico.mpr ⟨by omega, by omega⟩)),
       Or.inr ⟨by omega, by ring⟩⟩
-  -- Weight bound per position
   have ht_le : ∀ y ∈ Finset.range (nParam p) ×ˢ (Finset.univ : Finset (ZMod p)), tWeight q p y.1 ≤ rMax q p := by
     intro y hy
     have hy1 : y.1 < nParam p := Finset.mem_range.mp (Finset.mem_product.mp hy).1
@@ -455,7 +463,6 @@ theorem H_D_lower_bound (q p : ℕ) [Fact p.Prime] [NeZero p] (hq : 10 ^ 40 ≤ 
     unfold tWeight rMax
     have : (if y.1 < ellParam q then 1 else 0) ≤ 1 := by split_ifs <;> omega
     nlinarith
-  -- Inclusion-exclusion for nonnegative weights on E0 ∪ Eup ∪ Edn
   have hIE : E0.sum (fun y => tWeight q p y.1) + Eup.sum (fun y => tWeight q p y.1) + Edn.sum (fun y => tWeight q p y.1) ≤
       (eligiblePos p d a).sum (fun y => tWeight q p y.1) +
         (E0 ∩ Eup).sum (fun y => tWeight q p y.1) +
@@ -479,7 +486,6 @@ theorem H_D_lower_bound (q p : ℕ) [Fact p.Prime] [NeZero p] (hq : 10 ^ 40 ≤ 
           ((E0 ∩ Edn) ∪ (Eup ∩ Edn)).sum (fun y => tWeight q p y.1) := Finset.sum_le_sum_of_subset hsub_i
       omega
     omega
-  -- Overlap cardinalities: |E0 ∩ Eup| ≤ 1, |E0 ∩ Edn| ≤ 1, |Eup ∩ Edn| ≤ 5
   have hI1 : (E0 ∩ Eup).card ≤ 1 := by
     refine Finset.card_le_one.mpr fun y1 hy1 y2 hy2 => ?_
     have h1a : y1.1 = d := Finset.mem_singleton.mp (Finset.mem_product.mp (Finset.mem_inter.mp hy1).1).1
@@ -502,7 +508,7 @@ theorem H_D_lower_bound (q p : ℕ) [Fact p.Prime] [NeZero p] (hq : 10 ^ 40 ≤ 
         have hdvd : p ∣ 4 := (ZMod.natCast_eq_zero_iff 4 p).mp (by simpa using h4)
         have := Nat.le_of_dvd (by decide) hdvd; omega
       have hd0 := (mul_eq_zero.mp h0).resolve_left h4_ne
-      exact hd.2 ((ZMod.natCast_eq_zero_iff d p).mp hd0)
+      exact hd_ndvd ((ZMod.natCast_eq_zero_iff d p).mp hd0)
     let r0 : ZMod p := (2 * a) / (4 * (d : ZMod p))
     have hinj : Set.InjOn Prod.fst ((Eup ∩ Edn : Finset (ℕ × ZMod p)) : Set (ℕ × ZMod p)) := by
       intro y1 hy1 y2 hy2 hfst
@@ -530,90 +536,127 @@ theorem H_D_lower_bound (q p : ℕ) [Fact p.Prime] [NeZero p] (hq : 10 ^ 40 ≤ 
     calc (Eup ∩ Edn).card = ((Eup ∩ Edn).image Prod.fst).card := (Finset.card_image_of_injOn hinj).symm
       _ ≤ ((Finset.range (nParam p)).filter (fun j : ℕ => (j : ZMod p) = r0)).card := Finset.card_le_card hmaps
       _ ≤ 5 := card_residue_lt_n_le_five p hp10 r0
-  have hov_sum : (E0 ∩ Eup).sum (fun y => tWeight q p y.1) +
-      (E0 ∩ Edn).sum (fun y => tWeight q p y.1) +
-      (Eup ∩ Edn).sum (fun y => tWeight q p y.1) ≤ 8 * rMax q p := by
-    have hbnd : ∀ S : Finset (ℕ × ZMod p), S ⊆ eligiblePos p d a →
-        S.sum (fun y => tWeight q p y.1) ≤ S.card * rMax q p := by
-      intro S hS
-      calc S.sum (fun y => tWeight q p y.1)
-          ≤ S.sum (fun _ => rMax q p) := Finset.sum_le_sum fun y hy =>
-            ht_le y (Finset.mem_filter.mp (hS hy)).1
-        _ = S.card * rMax q p := by simp
-    have h1 := hbnd _ (Finset.inter_subset_left.trans hE0_sub)
-    have h2 := hbnd _ (Finset.inter_subset_left.trans hE0_sub)
-    have h3 := hbnd _ (Finset.inter_subset_left.trans hEup_sub)
-    nlinarith
-  -- Evaluate lower bounds on E0, Eup, Edn
-  have hsum_E0 : p * ellParam q * w i ≤ E0.sum (fun y => tWeight q p y.1) := by
-    have h1 : E0.sum (fun y => tWeight q p y.1) = p * tWeight q p d := by
-      simp [E0, ZMod.card]
+  have hbnd : ∀ S : Finset (ℕ × ZMod p), S ⊆ eligiblePos p d a →
+      S.sum (fun y => tWeight q p y.1) ≤ S.card * rMax q p := by
+    intro S hS
+    calc S.sum (fun y => tWeight q p y.1)
+        ≤ S.sum (fun _ => rMax q p) := Finset.sum_le_sum fun y hy =>
+          ht_le y (Finset.mem_filter.mp (hS hy)).1
+      _ = S.card * rMax q p := by simp
+  have h1 := hbnd _ (Finset.inter_subset_left.trans hE0_sub)
+  have h2 := hbnd _ (Finset.inter_subset_left.trans hE0_sub)
+  have h3 := hbnd _ (Finset.inter_subset_left.trans hEup_sub)
+  nlinarith
+
+/-- Helper 2 for `H_D_lower_bound`: lower bound on `Eup.sum + Edn.sum` in terms of `S 0 i`, `S 1 i`,
+and the extra-weight indicator `bIndicator i`. -/
+private lemma Eup_Edn_sum_lower (q p : ℕ) [NeZero p] (d : ℕ) (a : ZMod p)
+    (hd_le : d + ellParam q ≤ nParam p) (hd_lt_n : d < nParam p) :
+    let m := mParam p
+    let i := d / m
+    let r := d % m
+    let Jup : Finset ℕ := (Finset.range (nParam p)).filter (fun j => idxA * m ≤ j + d ∧ j + d < nParam p)
+    let Jdn : Finset ℕ := (Finset.range (nParam p)).filter (fun j => idxA * m + d ≤ j)
+    let Eup : Finset (ℕ × ZMod p) := Jup.image (fun j => (j, ((j + d : ℕ) : ZMod p) ^ 2 - a))
+    let Edn : Finset (ℕ × ZMod p) := Jdn.image (fun j => (j, ((j - d : ℕ) : ZMod p) ^ 2 + a))
+    extraCoeff * m * ellParam q * bIndicator (i : ℤ) +
+        ellParam q * ((m - r) * S 0 i + r * S 1 i) ≤
+      Eup.sum (fun y => tWeight q p y.1) + Edn.sum (fun y => tWeight q p y.1) := by
+  classical
+  intro m i r Jup Jdn Eup Edn
+  have hinj_up : Set.InjOn (fun j : ℕ => (j, ((j + d : ℕ) : ZMod p) ^ 2 - a)) (Jup : Set ℕ) :=
+    fun _ _ _ _ h => congrArg Prod.fst h
+  have hinj_dn : Set.InjOn (fun j : ℕ => (j, ((j - d : ℕ) : ZMod p) ^ 2 + a)) (Jdn : Set ℕ) :=
+    fun _ _ _ _ h => congrArg Prod.fst h
+  rw [Finset.sum_image hinj_up, Finset.sum_image hinj_dn]
+  dsimp only
+  have hEup_eq : Jup.sum (tWeight q p) =
+      ellParam q * Jup.sum (fun j => w (j / m)) +
+      extraCoeff * m * (Jup.filter (fun j => j < ellParam q)).card := by
+    unfold tWeight
+    rw [Finset.sum_add_distrib, ← Finset.mul_sum, ← Finset.mul_sum, Finset.sum_boole]
+    simp only [Nat.cast_id]
+    rfl
+  have hEdn_ge : ellParam q * Jdn.sum (fun j => w (j / m)) ≤ Jdn.sum (tWeight q p) := by
+    rw [Finset.mul_sum]
+    exact Finset.sum_le_sum fun j _ => Nat.le_add_right _ _
+  have hextra_ge : ellParam q * bIndicator (i : ℤ) ≤ (Jup.filter (fun j => j < ellParam q)).card := by
+    unfold bIndicator
+    split_ifs with hb
+    · rw [mul_one]
+      have hi_ge : idxA ≤ i := by omega
+      have hd_ge : idxA * m ≤ d := by
+        have : i * m ≤ d := Nat.div_mul_le_self d m
+        nlinarith
+      have hsub : Finset.range (ellParam q) ⊆ Jup.filter (fun j => j < ellParam q) := by
+        intro j hj
+        have hj' := Finset.mem_range.mp hj
+        exact Finset.mem_filter.mpr ⟨Finset.mem_filter.mpr ⟨Finset.mem_range.mpr (by omega),
+          by omega, by omega⟩, hj'⟩
+      rw [← Finset.card_range (ellParam q)]
+      exact Finset.card_le_card hsub
+    · simp
+  have hparab : Jup.sum (fun j => w (j / m)) + Jdn.sum (fun j => w (j / m)) =
+      (m - r) * S 0 i + r * S 1 i := by
+    rw [← bin_shift_sum p d hd_lt_n]
+    rw [Finset.sum_filter, Finset.sum_filter, ← Finset.sum_add_distrib]
+    refine Finset.sum_congr rfl fun j _ => ?_
+    split_ifs <;> ring
+  rw [hEup_eq]
+  have hmul_ex : extraCoeff * m * ellParam q * bIndicator (i : ℤ) ≤
+      extraCoeff * m * (Jup.filter (fun j => j < ellParam q)).card := by
+    calc extraCoeff * m * ellParam q * bIndicator (i : ℤ)
+        = extraCoeff * m * (ellParam q * bIndicator (i : ℤ)) := by ring
+      _ ≤ extraCoeff * m * (Jup.filter (fun j => j < ellParam q)).card := Nat.mul_le_mul_left _ hextra_ge
+  have hmul_p : ellParam q * ((m - r) * S 0 i + r * S 1 i) =
+      ellParam q * Jup.sum (fun j => w (j / m)) + ellParam q * Jdn.sum (fun j => w (j / m)) := by
+    rw [← hparab, mul_add]
+  calc extraCoeff * m * ellParam q * bIndicator (i : ℤ) + ellParam q * ((m - r) * S 0 i + r * S 1 i)
+      = extraCoeff * m * ellParam q * bIndicator (i : ℤ) +
+          (ellParam q * Jup.sum (fun j => w (j / m)) + ellParam q * Jdn.sum (fun j => w (j / m))) := by
+          rw [hmul_p]
+    _ ≤ extraCoeff * m * (Jup.filter (fun j => j < ellParam q)).card +
+          (ellParam q * Jup.sum (fun j => w (j / m)) + Jdn.sum (tWeight q p)) :=
+          Nat.add_le_add hmul_ex (Nat.add_le_add_left hEdn_ge _)
+    _ = ellParam q * Jup.sum (fun j => w (j / m)) +
+          extraCoeff * m * (Jup.filter (fun j => j < ellParam q)).card + Jdn.sum (tWeight q p) := by ring
+
+/-- Section 2.1 Ticket Count Inequality:
+`120 * (H_D + 8 * R_max) ≥ minLHS * p * ell` for every interior target `D = (d, a)`. -/
+theorem H_D_lower_bound (q p : ℕ) [Fact p.Prime] [NeZero p] (hq : 10 ^ 40 ≤ q) (hp : 10 ^ 40 * q ^ 2 ≤ p)
+    (d : ℕ) (a : ZMod p) (hd : isInterior q p d) :
+    minLHS * p * ellParam q ≤
+      M * ((eligiblePos p d a).sum (fun y => tWeight q p y.1) + 8 * rMax q p) := by
+  classical
+  have hp10 : 10 ^ 10 ≤ p := by
+    have : 10 ^ 10 ≤ 10 ^ 40 * q ^ 2 := by nlinarith
+    omega
+  have hell_pos : 1 ≤ ellParam q := by unfold ellParam; nlinarith
+  have hd_lt_n : d < nParam p := by have := hd.1; omega
+  let m := mParam p
+  have hm_pos : 0 < m := by
+    change 0 < scale * (p / (M * scale) + 1)
+    unfold scale
+    positivity
+  let i := d / m
+  let r := d % m
+  have hi_lt : i < N := by
+    rw [Nat.div_lt_iff_lt_mul hm_pos]
+    simpa [nParam, mul_comm] using hd_lt_n
+  have hr_lt : r < m := Nat.mod_lt d hm_pos
+  have hp_le_Mm : p ≤ M * m := (mParam_bounds p).1
+  have hIE := eligiblePos_IE_overlap q p hp10 d a hd_lt_n hd.2
+  have hsum_up_dn := Eup_Edn_sum_lower q p d a hd.1 hd_lt_n
+  have hsum_E0 : p * ellParam q * w i ≤
+      (({d} : Finset ℕ) ×ˢ (Finset.univ : Finset (ZMod p))).sum (fun y => tWeight q p y.1) := by
+    have h1 : (({d} : Finset ℕ) ×ˢ (Finset.univ : Finset (ZMod p))).sum (fun y => tWeight q p y.1) =
+        p * tWeight q p d := by
+      simp [ZMod.card]
     rw [h1]
     unfold tWeight
     have : ellParam q * w i ≤ ellParam q * w (d / mParam p) + extraCoeff * mParam p * (if d < ellParam q then 1 else 0) :=
       Nat.le_add_right _ _
     nlinarith
-  have hsum_up_dn :
-      extraCoeff * m * ellParam q * bIndicator (i : ℤ) +
-        ellParam q * ((m - r) * S 0 i + r * S 1 i) ≤
-      Eup.sum (fun y => tWeight q p y.1) + Edn.sum (fun y => tWeight q p y.1) := by
-    have hinj_up : Set.InjOn (fun j : ℕ => (j, ((j + d : ℕ) : ZMod p) ^ 2 - a)) (Jup : Set ℕ) :=
-      fun _ _ _ _ h => congrArg Prod.fst h
-    have hinj_dn : Set.InjOn (fun j : ℕ => (j, ((j - d : ℕ) : ZMod p) ^ 2 + a)) (Jdn : Set ℕ) :=
-      fun _ _ _ _ h => congrArg Prod.fst h
-    rw [Finset.sum_image hinj_up, Finset.sum_image hinj_dn]
-    dsimp only
-    -- Split Eup into ordinary parabola part + extra tickets at j < ell
-    have hEup_eq : Jup.sum (tWeight q p) =
-        ellParam q * Jup.sum (fun j => w (j / m)) +
-        extraCoeff * m * (Jup.filter (fun j => j < ellParam q)).card := by
-      unfold tWeight
-      rw [Finset.sum_add_distrib, ← Finset.mul_sum, ← Finset.mul_sum, Finset.sum_boole]
-      simp only [Nat.cast_id]
-      rfl
-    have hEdn_ge : ellParam q * Jdn.sum (fun j => w (j / m)) ≤ Jdn.sum (tWeight q p) := by
-      rw [Finset.mul_sum]
-      exact Finset.sum_le_sum fun j _ => Nat.le_add_right _ _
-    have hextra_ge : ellParam q * bIndicator (i : ℤ) ≤ (Jup.filter (fun j => j < ellParam q)).card := by
-      unfold bIndicator
-      split_ifs with hb
-      · rw [mul_one]
-        have hi_ge : idxA ≤ i := by omega
-        have hd_ge : idxA * m ≤ d := by
-          have : i * m ≤ d := Nat.div_mul_le_self d m
-          nlinarith
-        have hsub : Finset.range (ellParam q) ⊆ Jup.filter (fun j => j < ellParam q) := by
-          intro j hj
-          have hj' := Finset.mem_range.mp hj
-          exact Finset.mem_filter.mpr ⟨Finset.mem_filter.mpr ⟨Finset.mem_range.mpr (by have := hd.1; omega),
-            by omega, by have := hd.1; omega⟩, hj'⟩
-        exact (by rw [← Finset.card_range (ellParam q)]; exact Finset.card_le_card hsub)
-      · simp
-    have hparab : Jup.sum (fun j => w (j / m)) + Jdn.sum (fun j => w (j / m)) =
-        (m - r) * S 0 i + r * S 1 i := by
-      rw [← bin_shift_sum p d hd_lt_n]
-      rw [Finset.sum_filter, Finset.sum_filter, ← Finset.sum_add_distrib]
-      refine Finset.sum_congr rfl fun j _ => ?_
-      split_ifs <;> ring
-    rw [hEup_eq]
-    have hmul_ex : extraCoeff * m * ellParam q * bIndicator (i : ℤ) ≤
-        extraCoeff * m * (Jup.filter (fun j => j < ellParam q)).card := by
-      calc extraCoeff * m * ellParam q * bIndicator (i : ℤ)
-          = extraCoeff * m * (ellParam q * bIndicator (i : ℤ)) := by ring
-        _ ≤ extraCoeff * m * (Jup.filter (fun j => j < ellParam q)).card := Nat.mul_le_mul_left _ hextra_ge
-    have hmul_p : ellParam q * ((m - r) * S 0 i + r * S 1 i) =
-        ellParam q * Jup.sum (fun j => w (j / m)) + ellParam q * Jdn.sum (fun j => w (j / m)) := by
-      rw [← hparab, mul_add]
-    calc extraCoeff * m * ellParam q * bIndicator (i : ℤ) + ellParam q * ((m - r) * S 0 i + r * S 1 i)
-        = extraCoeff * m * ellParam q * bIndicator (i : ℤ) +
-            (ellParam q * Jup.sum (fun j => w (j / m)) + ellParam q * Jdn.sum (fun j => w (j / m))) := by
-            rw [hmul_p]
-      _ ≤ extraCoeff * m * (Jup.filter (fun j => j < ellParam q)).card +
-            (ellParam q * Jup.sum (fun j => w (j / m)) + Jdn.sum (tWeight q p)) :=
-            Nat.add_le_add hmul_ex (Nat.add_le_add_left hEdn_ge _)
-      _ = ellParam q * Jup.sum (fun j => w (j / m)) +
-            extraCoeff * m * (Jup.filter (fun j => j < ellParam q)).card + Jdn.sum (tWeight q p) := by ring
-  -- Combine with Weights.lp_bound (multiplying by m so all inequalities are exact in ℕ!)
   have hlp0 : minLHS ≤ lhs 0 i := lp_bound i hi_lt 0 (by decide)
   have hlp1 : minLHS ≤ lhs 1 i := lp_bound i hi_lt 1 (by decide)
   have hlp_comb : m * minLHS ≤ (m - r) * lhs 0 i + r * lhs 1 i := by
@@ -628,7 +671,6 @@ theorem H_D_lower_bound (q p : ℕ) [Fact p.Prime] [NeZero p] (hq : 10 ^ 40 ≤ 
     have hmr : (m - r) + r = m := Nat.sub_add_cancel (le_of_lt hr_lt)
     zify [le_of_lt hr_lt] at hmr ⊢
     linear_combination M * (w i + c0 * bIndicator (i : ℤ)) * hmr
-  -- Multiply by p * ell and compare with M * m * (H_D + 8 * rMax)
   have hfinal_m : m * (minLHS * p * ellParam q) ≤
       m * (M * ((eligiblePos p d a).sum (fun y => tWeight q p y.1) + 8 * rMax q p)) := by
     have hcomb1 : p * ellParam q * w i + extraCoeff * m * ellParam q * bIndicator (i : ℤ) +

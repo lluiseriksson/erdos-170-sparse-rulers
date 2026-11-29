@@ -191,7 +191,7 @@ private def runCarry (step : ℕ → Bool → Bool) : ∀ m : ℕ, (Fin m → �
 telescoping yields `evalWord x - evalWord y = r + e - c_out * b^a`,
 and any single good digit forces `c_out` to agree for `e = false` and `e = true`. -/
 lemma word_carry_prop (b a : ℕ) (hb : 8 ≤ b) (T G : Finset ℕ)
-    (hT_sub : ∀ x ∈ T, x < b)
+    (_hT_sub : ∀ x ∈ T, x < b)
     (step : ℕ → Bool → Bool)
     (hstep_G : ∀ d ∈ G, ∀ c : Bool, step d c = false)
     (hstep_ok : ∀ d < b, ∀ c : Bool,
@@ -264,14 +264,12 @@ lemma word_carry_prop (b a : ℕ) (hb : 8 ≤ b) (T G : Finset ℕ)
       rw [hxc, hyc, hdc]
       have hrc_unfold : runCarry step (m + 1) d e = runCarry step m (fun i => d i.succ) (step (d 0) e) := rfl
       rw [hrc_unfold]
-      have hpow : ((b ^ (m + 1) : ℕ) : ℤ) = (b : ℤ) * ((b ^ m : ℕ) : ℤ) := by
-        rw [pow_succ']; push_cast; ring
       have hsub : ((x0 : ℤ) + (b : ℤ) * (evalWord b m xt : ℤ)) - ((y0 : ℤ) + (b : ℤ) * (evalWord b m yt : ℤ))
           = ((x0 : ℤ) - (y0 : ℤ)) + (b : ℤ) * ((evalWord b m xt : ℤ) - (evalWord b m yt : ℤ)) := by ring
       rw [hsub, h0, ht]
       set c1 := step (d 0) e
       set c2 := runCarry step m (fun i => d i.succ) c1
-      cases c1 <;> cases c2 <;> simp [hpow] <;> ring
+      cases c1 <;> cases c2 <;> simp <;> ring
   refine ⟨fun r e => runCarry step a (digitsOf b a r) e, ?_, ?_⟩
   · intro r hr e
     obtain ⟨x, hx, y, hy, hEq⟩ := hrun_rep a (digitsOf b a r) (digitsOf_lt b a r (by omega)) e

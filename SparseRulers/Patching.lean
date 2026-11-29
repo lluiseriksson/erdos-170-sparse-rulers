@@ -20,7 +20,7 @@ namespace SparseRulers.Patching
 /-- Single cyclic coordinate folding: removes one `ZMod h` (`h ≥ 2`) from `G' × ZMod h`. -/
 theorem fold_cyclic_coord
     {G' : Type*} [AddCommGroup G'] [Fintype G'] [DecidableEq G']
-    (n h : ℕ) (hn : 2 ≤ n) (hh : 2 ≤ h)
+    (n h : ℕ) [NeZero h] (hn : 2 ≤ n) (hh : 2 ≤ h)
     (S : Finset (ℕ × (G' × ZMod h))) (hS_lt : ∀ x ∈ S, x.1 < n)
     (Eold : Finset (ℕ × (G' × ZMod h)))
     (hE_cov : ∀ d < n, ∀ g : G', ∀ s : ZMod h, (d, (g, s)) ∉ Eold → IsMeasured S d (g, s))
@@ -34,7 +34,6 @@ theorem fold_cyclic_coord
       ((Enew.card : ℝ) / ((n' : ℝ) * (Fintype.card G' : ℝ)) ≤
         (Eold.card : ℝ) / ((n : ℝ) * (Fintype.card (G' × ZMod h) : ℝ)) + η + 1 / (n : ℝ)) := by
   classical
-  haveI : NeZero h := ⟨by omega⟩
   obtain ⟨v, P, Good, c, hv_pos, hP_lt, hP_card, hGood_lt, hBad_card, hP_rep, hGood_sync⟩ :=
     lemma3_carry_basis η hη 0
   let n' := n * v * h
@@ -110,7 +109,10 @@ theorem fold_cyclic_coord
       exact hnotE (Finset.mem_union_right _ (Finset.mem_union_left _ (Finset.mem_filter.mpr ⟨hmem_all, hng⟩)))
     let cr : Bool := c r false
     let d_old : ℕ := j + if cr then 1 else 0
-    have hd_old_lt : d_old < n := by cases cr <;> simp [d_old] <;> omega
+    have hd_old_lt : d_old < n := by
+      have : (if cr then 1 else 0) ≤ 1 := by split_ifs <;> omega
+      dsimp only [d_old]
+      omega
     have hnot_old : (d_old, (g, (s_nat : ZMod h))) ∉ Eold := by
       intro hold
       exact hnotE (Finset.mem_union_right _ (Finset.mem_union_right _
@@ -131,7 +133,9 @@ theorem fold_cyclic_coord
         exact ht_diff
       rw [Int.ModEq, Int.emod_eq_emod_iff_emod_sub_eq_zero] at hcong
       obtain ⟨k, hk⟩ := Int.dvd_of_emod_eq_zero hcong
-      have hk_range : k = 0 ∨ k = -1 := by nlinarith
+      have hk_lt : k < 1 := by nlinarith
+      have hk_gt : -2 < k := by nlinarith
+      have hk_range : k = 0 ∨ k = -1 := by omega
       rcases hk_range with rfl | rfl
       · left; linarith
       · right; linarith
@@ -139,9 +143,11 @@ theorem fold_cyclic_coord
     have ht_int : (t1.val : ℤ) - t2.val = (s_nat : ℤ) - (if e_bit then (h : ℤ) else 0) := by
       rcases ht_cases with hpos | hneg
       · have hle : ¬ t1.val < t2.val := by omega
-        simp [e_bit, hle, hpos]
+        simp only [e_bit, hle, decide_false, Bool.false_eq_true, ↓reduceIte, sub_zero]
+        exact hpos
       · have hlt : t1.val < t2.val := by omega
-        simp [e_bit, hlt, hneg]
+        simp only [e_bit, hlt, decide_true, ↓reduceIte]
+        exact hneg
     -- Use Lemma 3 with e_bit and common carry cr!
     obtain ⟨u1, hu1, u2, hu2, hu_diff⟩ := hP_rep r hr_lt e_bit
     have hcarry_eq : c r e_bit = cr := by
@@ -155,14 +161,16 @@ theorem fold_cyclic_coord
       change (h * (v * i2 + u2) + t2.val) + d' = h * (v * i1 + u1) + t1.val
       zify
       have hi_z : (i1 : ℤ) - i2 = (j : ℤ) + (if cr then 1 else 0) := by
-        have : (i2 : ℤ) + (d_old : ℤ) = (i1 : ℤ) := by exact_mod_cast hi_diff
-        cases cr <;> simp [d_old] at this <;> linarith
+        have h1 : (i2 : ℤ) + (d_old : ℤ) = (i1 : ℤ) := by exact_mod_cast hi_diff
+        have hd_eq : (d_old : ℤ) = (j : ℤ) + (if cr then 1 else 0) := by
+          dsimp only [d_old]; split_ifs <;> simp
+        linarith
       have hd'_z : (d' : ℤ) = (h : ℤ) * ((v : ℤ) * j + r) + s_nat := by exact_mod_cast hd'_decomp
       rw [hd'_z]
       have hkey : ((h : ℤ) * ((v : ℤ) * i1 + u1) + t1.val) - ((h : ℤ) * ((v : ℤ) * i2 + u2) + t2.val) =
           (h : ℤ) * ((v : ℤ) * ((i1 : ℤ) - i2) + ((u1 : ℤ) - u2)) + ((t1.val : ℤ) - t2.val) := by ring
       rw [hi_z, hu_diff, ht_int] at hkey
-      cases cr <;> cases e_bit <;> simp only [Bool.false_eq_true, ↓reduceIte, add_zero, sub_zero] at hkey <;> linarith
+      split_ifs at hkey <;> linarith
     · exact hg_diff
   · -- Normalized mark count bound: σ' ≤ (1 + η) * σ
     have hcard_G' : 0 < Fintype.card G' := Fintype.card_pos
@@ -210,7 +218,7 @@ theorem fold_cyclic_coord
         ext
         · dsimp only [f1]
           have hq : d' / h = v * (d' / (h * v)) + (d' / h) % v := by
-            rw [Nat.div_div_eq_div_mul, mul_comm v]; exact (Nat.div_add_mod' (d' / h) v).symm
+            rw [← Nat.div_div_eq_div_mul, mul_comm v]; exact (Nat.div_add_mod' (d' / h) v).symm
           have hd : d' = h * (d' / h) + d' % h := by
             rw [mul_comm h]; exact (Nat.div_add_mod' d' h).symm
           rw [hj] at hq
@@ -240,7 +248,7 @@ theorem fold_cyclic_coord
         ext
         · dsimp only [f2]
           have hq : d' / h = v * (d' / (h * v)) + (d' / h) % v := by
-            rw [Nat.div_div_eq_div_mul, mul_comm v]; exact (Nat.div_add_mod' (d' / h) v).symm
+            rw [← Nat.div_div_eq_div_mul, mul_comm v]; exact (Nat.div_add_mod' (d' / h) v).symm
           have hd : d' = h * (d' / h) + d' % h := by
             rw [mul_comm h]; exact (Nat.div_add_mod' d' h).symm
           rw [hd, hq]
@@ -274,9 +282,9 @@ theorem fold_cyclic_coord
                ZMod.val_natCast_of_lt (Nat.mod_lt d2 (by omega))] at this
         have hd_eq : d1 = d2 := by
           have hq1 : d1 / h = v * (d1 / (h * v)) + (d1 / h) % v := by
-            rw [Nat.div_div_eq_div_mul, mul_comm v]; exact (Nat.div_add_mod' (d1 / h) v).symm
+            rw [← Nat.div_div_eq_div_mul, mul_comm v]; exact (Nat.div_add_mod' (d1 / h) v).symm
           have hq2 : d2 / h = v * (d2 / (h * v)) + (d2 / h) % v := by
-            rw [Nat.div_div_eq_div_mul, mul_comm v]; exact (Nat.div_add_mod' (d2 / h) v).symm
+            rw [← Nat.div_div_eq_div_mul, mul_comm v]; exact (Nat.div_add_mod' (d2 / h) v).symm
           have h1' : d1 = h * (d1 / h) + d1 % h := by rw [mul_comm h]; exact (Nat.div_add_mod' d1 h).symm
           have h2' : d2 = h * (d2 / h) + d2 % h := by rw [mul_comm h]; exact (Nat.div_add_mod' d2 h).symm
           rw [h1', h2', hq1, hq2, hj_eq, hr_eq, hs_eq]
@@ -356,7 +364,8 @@ theorem patch_exceptional_distances
     obtain ⟨hx, hu⟩ := Finset.mem_product.mp hmem
     have hx' : x < n' := hS'_lt x hx
     have hu' : u < v := hP_lt u hu
-    have : v * x + u < n' * v := by
+    have hlt_N : v * x + u < N + 1 := by
+      rw [hN1]
       have h1 : x + 1 ≤ n' := hx'
       calc v * x + u < v * x + v := Nat.add_lt_add_left hu' _
         _ = v * (x + 1) := by ring
@@ -396,7 +405,7 @@ theorem patch_exceptional_distances
   have hs0_le_v : s0 ≤ v := by
     have hlt : J * v < v * v := Nat.mul_lt_mul_of_pos_right (lt_of_le_of_lt hJ_le_n' hv_gt_n') (by omega)
     have hsq : Nat.sqrt (J * v) < v := by
-      rw [Nat.sqrt_lt']
+      rw [Nat.sqrt_lt', sq]
       exact hlt
     omega
   have hJ_le_s0 : J ≤ s0 := by
@@ -409,13 +418,20 @@ theorem patch_exceptional_distances
     BadBands.biUnion fun t =>
       (Finset.range (v / s0 + 1)).image fun j => min N (t * v + (j + 1) * s0 - 1)
   let A : Finset ℕ := A0 ∪ (Block ∪ Endpoints)
-  refine ⟨N, A, hN_gt_L, by omega, ⟨?_, ?_⟩, ?_⟩
+  have hn'_le_N1 : n' ≤ N + 1 := by
+    rw [hN1]
+    exact Nat.le_mul_of_pos_right n' (by omega)
+  have hv_le_N : v ≤ N := by
+    have : 2 * v ≤ n' * v := Nat.mul_le_mul_right v hn'
+    omega
+  refine ⟨N, A, hN_gt_L, hn'_le_N1, ⟨?_, ?_⟩, ?_⟩
   · -- ∀ a ∈ A, a ≤ N
     intro a ha
     rcases Finset.mem_union.mp ha with ha0 | hbe
     · exact hA0_le a ha0
     · rcases Finset.mem_union.mp hbe with hb | he
-      · have := Finset.mem_range.mp hb; omega
+      · have ha_lt : a < s0 := Finset.mem_range.mp hb
+        omega
       · obtain ⟨t, _, hj⟩ := Finset.mem_biUnion.mp he
         obtain ⟨j, _, rfl⟩ := Finset.mem_image.mp hj
         exact min_le_left _ _
@@ -441,12 +457,15 @@ theorem patch_exceptional_distances
       have hd_le_e : d ≤ e := by
         apply le_min hdN
         have h1 : r < (j + 1) * s0 := by
+          have hj_eq : j = r / s0 := rfl
+          rw [hj_eq]
           have := Nat.lt_div_mul_add (a := r) (b := s0) (by omega)
-          linarith
+          nlinarith
         omega
       have he_sub_lt : e - d < s0 := by
         have he_le : e ≤ t * v + (j + 1) * s0 - 1 := min_le_right _ _
         have hj_le : j * s0 ≤ r := Nat.div_mul_le_self r s0
+        have hjs : (j + 1) * s0 = j * s0 + s0 := by ring
         omega
       refine ⟨e - d, Finset.mem_union_right _ (Finset.mem_union_left _ (Finset.mem_range.mpr he_sub_lt)), ?_⟩
       rwa [Nat.sub_add_cancel hd_le_e]
@@ -458,23 +477,28 @@ theorem patch_exceptional_distances
       obtain ⟨u1, hu1, u2, hu2, hu_diff⟩ := hP_rep r hr_lt false
       let c_bit := c r false
       let t_req := t + if c_bit then 1 else 0
-      have ht_req_lt : t_req < n' := by cases c_bit <;> simp [t_req] <;> omega
-      have ht_req_nE : t_req ∉ E' := by cases c_bit <;> simpa [t_req]
+      have ht_req_lt : t_req < n' := by
+        dsimp only [t_req]; split_ifs <;> omega
+      have ht_req_nE : t_req ∉ E' := by
+        dsimp only [t_req]; split_ifs <;> simpa
       obtain ⟨x1, hx1, x2, hx2, hx_diff⟩ := hE'_cov t_req ht_req_lt ht_req_nE
-      refine ⟨v * x2 + u2, Finset.mem_union_left _ (Finset.mem_image_of_mem _ (Finset.mem_product.mpr ⟨hx2, hu2⟩)), ?_⟩
+      refine ⟨v * x2 + u2,
+        Finset.mem_union_left _ (Finset.mem_image.mpr ⟨(x2, u2), Finset.mem_product.mpr ⟨hx2, hu2⟩, rfl⟩), ?_⟩
       have hsum : v * x2 + u2 + d = v * x1 + u1 := by
         zify
         have hx_z : (x1 : ℤ) - x2 = (t : ℤ) + (if c_bit then 1 else 0) := by
-          have : (x2 : ℤ) + (t_req : ℤ) = (x1 : ℤ) := by exact_mod_cast hx_diff
-          cases c_bit <;> simp [t_req] at this <;> linarith
+          have h1 : (x2 : ℤ) + (t_req : ℤ) = (x1 : ℤ) := by exact_mod_cast hx_diff
+          have htr : (t_req : ℤ) = (t : ℤ) + (if c_bit then 1 else 0) := by
+            dsimp only [t_req]; split_ifs <;> simp
+          linarith
         have hd_z : (d : ℤ) = (t : ℤ) * v + r := by exact_mod_cast hd_eq
         simp only [Bool.false_eq_true, ↓reduceIte, add_zero] at hu_diff
         rw [hd_z]
         have hdiff_z : ((v : ℤ) * x1 + u1) - ((v : ℤ) * x2 + u2) = (v : ℤ) * ((x1 : ℤ) - x2) + ((u1 : ℤ) - u2) := by ring
         rw [hx_z, hu_diff] at hdiff_z
-        cases c_bit <;> simp only [Bool.false_eq_true, ↓reduceIte, add_zero, sub_zero] at hdiff_z <;> linarith
+        split_ifs at hdiff_z <;> linarith
       rw [hsum]
-      exact Finset.mem_union_left _ (Finset.mem_image_of_mem _ (Finset.mem_product.mpr ⟨hx1, hu1⟩))
+      exact Finset.mem_union_left _ (Finset.mem_image.mpr ⟨(x1, u1), Finset.mem_product.mpr ⟨hx1, hu1⟩, rfl⟩)
   · -- Cardinality bound (6)
     have hA0_card : A0.card ≤ S'.card * P.card :=
       Finset.card_image_le.trans (by rw [Finset.card_product])
@@ -513,7 +537,8 @@ theorem patch_exceptional_distances
     have hsqrt_N1 : Real.sqrt ((N + 1 : ℕ) : ℝ) = Real.sqrt (n' : ℝ) * Real.sqrt (v : ℝ) := by
       rw [hN1, Nat.cast_mul, Real.sqrt_mul (Nat.cast_nonneg n')]
     have hsn_pos : 0 < Real.sqrt (n' : ℝ) := Real.sqrt_pos.mpr (by positivity)
-    have hsv_pos : 0 < Real.sqrt (v : ℝ) := Real.sqrt_pos.mpr (by positivity)
+    have hv_pos_nat : 0 < v := by omega
+    have hsv_pos : 0 < Real.sqrt (v : ℝ) := Real.sqrt_pos.mpr (by exact_mod_cast hv_pos_nat)
     rw [hsqrt_N1, div_le_iff₀ (mul_pos hsn_pos hsv_pos)]
     have hpart1 : (S'.card : ℝ) * (P.card : ℝ) ≤
         (1 + γ) * ((S'.card : ℝ) / Real.sqrt (n' : ℝ)) * (Real.sqrt (n' : ℝ) * Real.sqrt (v : ℝ)) := by
