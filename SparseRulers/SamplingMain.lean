@@ -23,6 +23,8 @@ open SparseRulers.CarryFolding SparseRulers.ParabolaSampling
 
 namespace SparseRulers.SamplingMain
 
+open Classical
+
 /-- Existence of a ticket-assignment function `posOfTicket : Fin T → ℕ × ZMod p`
 whose fiber over each `y ∈ [n] × ZMod p` has size `tWeight q p y.1`. -/
 lemma exists_ticket_map (q p : ℕ) [NeZero p] (hell : ellParam q ≤ nParam p) :

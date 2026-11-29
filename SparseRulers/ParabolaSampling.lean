@@ -29,6 +29,8 @@ namespace SparseRulers.ParabolaSampling
 
 section Construction
 
+open Classical
+
 /-- Parameters for primes `q ≥ 10^40`, `p ≥ 10^40 * q^2`. -/
 def sParam (p : ℕ) : ℕ := p / (M * scale) + 1
 def mParam (p : ℕ) : ℕ := scale * sParam p
@@ -156,7 +158,7 @@ lemma sum_tWeight_eq (q p : ℕ) [NeZero p] (hell : ellParam q ≤ nParam p) :
     have h1 : (Finset.range (nParam p)).sum (fun j => ellParam q * w (j / mParam p)) =
         ellParam q * (mParam p * sumW) := by
       rw [← Finset.mul_sum]
-      congr 1
+      apply congrArg (ellParam q * ·)
       -- Group Finset.range (N * m) into N bins of size m
       have hbin : (Finset.range (N * mParam p)).sum (fun j => w (j / mParam p)) =
           (Finset.range N).sum (fun i => mParam p * w i) := by
@@ -296,8 +298,8 @@ lemma bin_shift_sum (p d : ℕ) (hd : d < nParam p) :
             constructor <;> intro h <;> nlinarith only [hm_pos, htr, h]
           rw [hsum_eq]
           by_cases hcond : idxA ≤ u + i ∧ u + i < N
-          · rw [if_pos ⟨hlo.mpr hcond.1, hhi.mpr hcond.2⟩, if_pos (by omega)]
-          · rw [if_neg (fun h => hcond ⟨hlo.mp h.1, hhi.mp h.2⟩), if_neg (by omega)]
+          · rw [if_pos ⟨hlo.mpr hcond.1, hhi.mpr hcond.2⟩, if_pos ⟨by omega, by omega⟩]
+          · rw [if_neg (fun h => hcond ⟨hlo.mp h.1, hhi.mp h.2⟩), if_neg (fun h => hcond ⟨by omega, by omega⟩)]
         rw [Finset.sum_congr rfl hconst, Finset.sum_const, smul_eq_mul]
         have hfilt : (Finset.range m).filter (fun t => t < m - r) = Finset.range (m - r) := by
           ext t; simp only [Finset.mem_filter, Finset.mem_range]; omega
@@ -321,8 +323,8 @@ lemma bin_shift_sum (p d : ℕ) (hd : d < nParam p) :
             constructor <;> intro h <;> nlinarith only [hm_pos, htr, h]
           rw [hsum_eq]
           by_cases hcond : idxA ≤ u + i + 1 ∧ u + i + 1 < N
-          · rw [if_pos ⟨hlo.mpr hcond.1, hhi.mpr hcond.2⟩, if_pos (by omega)]
-          · rw [if_neg (fun h => hcond ⟨hlo.mp h.1, hhi.mp h.2⟩), if_neg (by omega)]
+          · rw [if_pos ⟨hlo.mpr hcond.1, hhi.mpr hcond.2⟩, if_pos ⟨by omega, by omega⟩]
+          · rw [if_neg (fun h => hcond ⟨hlo.mp h.1, hhi.mp h.2⟩), if_neg (fun h => hcond ⟨by omega, by omega⟩)]
         rw [Finset.sum_congr rfl hconst, Finset.sum_const, smul_eq_mul]
         have hcard : ((Finset.range m).filter (fun t => ¬ t < m - r)).card = r := by
           have hsum := Finset.card_filter_add_card_filter_not (s := Finset.range m) (p := fun t => t < m - r)
@@ -403,7 +405,6 @@ lemma bin_shift_sum (p d : ℕ) (hd : d < nParam p) :
   ring
 
 /-- Eligible partner positions `y ∈ [n] × ZMod p` for target `D = (d, a)`. -/
-open Classical in
 def eligiblePos (p d : ℕ) [NeZero p] (a : ZMod p) : Finset (ℕ × ZMod p) :=
   (Finset.range (nParam p) ×ˢ (Finset.univ : Finset (ZMod p))).filter fun y =>
     ∃ b ∈ baseline p, (y.1 + d = b.1 ∧ b.2 - y.2 = a) ∨ (b.1 + d = y.1 ∧ y.2 - b.2 = a)
@@ -610,8 +611,8 @@ private lemma Eup_Edn_sum_lower (q p : ℕ) [NeZero p] (d : ℕ) (a : ZMod p)
     split_ifs with hb
     · rw [mul_one]
       have hi_ge : idxA ≤ i := by omega
-      have hd_ge : idxA * m ≤ d :=
-        le_trans (Nat.mul_le_mul_right m hi_ge) (Nat.div_mul_le_self d m)
+      have hd_ge : idxA * mParam p ≤ d :=
+        le_trans (Nat.mul_le_mul_right (mParam p) hi_ge) (Nat.div_mul_le_self d (mParam p))
       have hsub : Finset.range (ellParam q) ⊆ (JupSet p d).filter (fun j => j < ellParam q) := by
         intro j hj
         have hj' := Finset.mem_range.mp hj
@@ -623,10 +624,12 @@ private lemma Eup_Edn_sum_lower (q p : ℕ) [NeZero p] (d : ℕ) (a : ZMod p)
   have hparab : (JupSet p d).sum (fun j => w (j / m)) + (JdnSet p d).sum (fun j => w (j / m)) =
       (m - r) * S 0 i + r * S 1 i := by
     rw [← bin_shift_sum p d hd_lt_n]
-    unfold JupSet JdnSet
+    dsimp only [m, i, r, JupSet, JdnSet]
     rw [Finset.sum_filter, Finset.sum_filter, ← Finset.sum_add_distrib]
     refine Finset.sum_congr rfl fun j _ => ?_
-    split_ifs <;> ring
+    by_cases h1 : idxA * mParam p ≤ j + d ∧ j + d < nParam p <;>
+    by_cases h2 : idxA * mParam p + d ≤ j <;>
+    simp only [h1, h2, ↓reduceIte, mul_one, mul_zero, add_zero, zero_add, mul_add]
   rw [hEup_eq]
   have hmul_ex : extraCoeff * m * ellParam q * bIndicator (i : ℤ) ≤
       extraCoeff * m * ((JupSet p d).filter (fun j => j < ellParam q)).card := by
