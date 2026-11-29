@@ -24,6 +24,7 @@ open SparseRulers.CarryFolding SparseRulers.ParabolaSampling
 namespace SparseRulers.SamplingMain
 
 open Classical
+set_option maxRecDepth 2000
 
 /-- Existence of a ticket-assignment function `posOfTicket : Fin T → ℕ × ZMod p`
 whose fiber over each `y ∈ [n] × ZMod p` has size `tWeight q p y.1`. -/

@@ -30,6 +30,7 @@ namespace SparseRulers.ParabolaSampling
 section Construction
 
 open Classical
+set_option maxRecDepth 2000
 
 /-- Parameters for primes `q ≥ 10^40`, `p ≥ 10^40 * q^2`. -/
 def sParam (p : ℕ) : ℕ := p / (M * scale) + 1
@@ -353,7 +354,9 @@ lemma bin_shift_sum (p d : ℕ) (hd : d < nParam p) :
             constructor
             · intro h
               have hle : idxA + i ≤ u := by nlinarith only [hm_pos, ht0, ht1, h]
-              exact ⟨by omega, by omega⟩
+              have hu_z : (u : ℤ) < (N : ℤ) := by exact_mod_cast hu_lt
+              have hi_nn : (0 : ℤ) ≤ (i : ℤ) := Nat.cast_nonneg i
+              exact ⟨by omega, by linarith⟩
             · intro ⟨h1, _⟩
               have h1' : idxA + i ≤ u := by omega
               nlinarith only [hm_pos, ht1, h1']
@@ -384,7 +387,9 @@ lemma bin_shift_sum (p d : ℕ) (hd : d < nParam p) :
             constructor
             · intro h
               have hle : idxA + i + 1 ≤ u := by nlinarith only [hm_pos, ht1, hr_lt, h]
-              exact ⟨by omega, by omega⟩
+              have hu_z : (u : ℤ) < (N : ℤ) := by exact_mod_cast hu_lt
+              have hi_nn : (0 : ℤ) ≤ (i : ℤ) := Nat.cast_nonneg i
+              exact ⟨by omega, by linarith⟩
             · intro ⟨h1, _⟩
               have h1' : idxA + i + 1 ≤ u := by omega
               nlinarith only [hm_pos, ht1, hr_lt, h1']
@@ -428,7 +433,6 @@ private abbrev EdnSet (p d : ℕ) [NeZero p] (a : ZMod p) : Finset (ℕ × ZMod 
 
 /-- Helper 1 for `H_D_lower_bound`: inclusion-exclusion and overlap bound `≤ 8 * rMax` for
 the three explicit eligible subsets `E0Set`, `EupSet`, `EdnSet`. -/
-set_option maxRecDepth 2000 in
 private lemma eligiblePos_IE_overlap (q p : ℕ) [Fact p.Prime]
     (hp10 : 10 ^ 10 ≤ p) (d : ℕ) (a : ZMod p) (hd_lt_n : d < nParam p) (hd_ndvd : ¬ (p ∣ d)) :
     (E0Set p d).sum (fun y => tWeight q p y.1) +
@@ -599,7 +603,6 @@ private lemma Eup_Edn_sum_lower (q p : ℕ) [NeZero p] (d : ℕ) (a : ZMod p)
     unfold tWeight
     rw [Finset.sum_add_distrib, ← Finset.mul_sum, ← Finset.mul_sum, Finset.sum_boole]
     simp only [Nat.cast_id]
-    rfl
   have hEdn_ge : ellParam q * (JdnSet p d).sum (fun j => w (j / mParam p)) ≤ (JdnSet p d).sum (tWeight q p) := by
     rw [Finset.mul_sum]
     exact Finset.sum_le_sum fun j _ => Nat.le_add_right _ _
@@ -628,11 +631,11 @@ private lemma Eup_Edn_sum_lower (q p : ℕ) [NeZero p] (d : ℕ) (a : ZMod p)
     set x := w (j / mParam p)
     by_cases h1 : idxA * mParam p ≤ j + d ∧ j + d < nParam p
     · by_cases h2 : idxA * mParam p + d ≤ j
-      · simp only [h1, h2, ↓reduceIte]; ring
-      · simp only [h1, h2, ↓reduceIte]; ring
+      · simp only [h1, h2, and_self, ↓reduceIte]; ring
+      · simp only [h1, h2, and_self, ↓reduceIte]; ring
     · by_cases h2 : idxA * mParam p + d ≤ j
-      · simp only [h1, h2, ↓reduceIte]; ring
-      · simp only [h1, h2, ↓reduceIte]; ring
+      · simp only [h1, h2, and_self, ↓reduceIte]; ring
+      · simp only [h1, h2, and_self, ↓reduceIte]; ring
   rw [hEup_eq]
   have hmul_ex : extraCoeff * mParam p * ellParam q * bIndicator ((d / mParam p : ℕ) : ℤ) ≤
       extraCoeff * mParam p * ((JupSet p d).filter (fun j => j < ellParam q)).card := by
