@@ -1,6 +1,6 @@
 import SparseRulers.CarryFolding
 import Mathlib.Analysis.SpecialFunctions.Pow.Real
-import Mathlib.Data.Real.Sqrt
+import Mathlib.Analysis.Real.Sqrt
 
 /-!
 # Lemma 3 (Carry-Synchronized Basis), Coordinate Folding, and Exceptional-Distance Patching
@@ -36,10 +36,9 @@ lemma evalWord_lt (b a : ℕ) (hb : 1 ≤ b) (d : Fin a → ℕ) (hd : ∀ i, d 
       ih (fun i => d i.castSucc) (fun i => hd i.castSucc)
     have hlast : d (Fin.last a) ≤ b - 1 := Nat.le_sub_one_of_lt (hd (Fin.last a))
     have hpow : b ^ (a + 1) = (b - 1) * b ^ a + b ^ a := by
-      rw [pow_succ, mul_comm (b ^ a) b]
-      have : b = (b - 1) + 1 := (Nat.sub_add_cancel hb).symm
-      conv_lhs => rw [this]
-      ring
+      calc b ^ (a + 1) = b * b ^ a := by rw [pow_succ, mul_comm]
+        _ = ((b - 1) + 1) * b ^ a := by rw [Nat.sub_add_cancel hb]
+        _ = (b - 1) * b ^ a + b ^ a := by ring
     have hmul : d (Fin.last a) * b ^ a ≤ (b - 1) * b ^ a := Nat.mul_le_mul_right _ hlast
     simp only [Fin.val_castSucc, Fin.val_last]
     omega
@@ -90,7 +89,7 @@ lemma evalWord_digitsOf (b a r : ℕ) (hb : 1 ≤ b) (hr : r < b ^ a) :
     have hba_pos : 0 < b ^ a := pow_pos (by omega) a
     have hmod_lt : r % b ^ a < b ^ a := Nat.mod_lt r hba_pos
     have hq_lt : r / b ^ a < b := by
-      rw [Nat.div_lt_iff_lt_mul hba_pos, ← pow_succ]
+      rw [Nat.div_lt_iff_lt_mul hba_pos, mul_comm, ← pow_succ]
       exact hr
     have hlast : (r / b ^ a) % b = r / b ^ a := Nat.mod_eq_of_lt hq_lt
     have hlow : ∑ i : Fin a, (r / b ^ i.1) % b * b ^ i.1 = r % b ^ a := by
@@ -101,9 +100,11 @@ lemma evalWord_digitsOf (b a r : ℕ) (hb : 1 ≤ b) (hr : r < b ^ a) :
         have hba : b ^ a = b ^ i.1 * b ^ (a - i.1) := by
           rw [← pow_add, Nat.add_sub_of_le (le_of_lt i.2)]
         have h1 : r = (r / b ^ a) * b ^ a + r % b ^ a := (Nat.div_add_mod' r (b ^ a)).symm
-        have hdvd : b ^ i.1 ∣ b ^ a := ⟨b ^ (a - i.1), hba⟩
         have hdiv : r / b ^ i.1 = (r / b ^ a) * b ^ (a - i.1) + (r % b ^ a) / b ^ i.1 := by
-          conv_lhs => rw [h1, hba, ← mul_assoc]
+          have h1' : r = b ^ i.1 * ((r / b ^ a) * b ^ (a - i.1)) + r % b ^ a := by
+            calc r = (r / b ^ a) * (b ^ i.1 * b ^ (a - i.1)) + r % b ^ a := by rw [← hba]; exact h1
+              _ = b ^ i.1 * ((r / b ^ a) * b ^ (a - i.1)) + r % b ^ a := by ring
+          conv_lhs => rw [h1']
           rw [Nat.mul_add_div (pow_pos (by omega) i.1)]
         rw [hdiv]
         have hbdvd : b ∣ b ^ (a - i.1) := dvd_pow_self b (by have := i.2; omega)
@@ -181,6 +182,11 @@ lemma digit_carry_step (b : ℕ) (hb : 8 ≤ b) (T G : Finset ℕ)
     simp only [dif_pos hd]
     exact (hex d hd c).choose_spec.2
 
+/-- Recursive carry propagation along a base-`b` digit vector. -/
+private def runCarry (step : ℕ → Bool → Bool) : ∀ m : ℕ, (Fin m → ℕ) → Bool → Bool
+  | 0, _, c => c
+  | m + 1, d, c => runCarry step m (fun i => d i.succ) (step (d 0) c)
+
 /-- Base-`b` word carry propagation of length `a`:
 telescoping yields `evalWord x - evalWord y = r + e - c_out * b^a`,
 and any single good digit forces `c_out` to agree for `e = false` and `e = true`. -/
@@ -198,12 +204,8 @@ lemma word_carry_prop (b a : ℕ) (hb : 8 ≤ b) (T G : Finset ℕ)
           (x : ℤ) - y = (r : ℤ) + (if e then 1 else 0) - (if cOut r e then (b ^ a : ℤ) else 0)) ∧
       (∀ r < b ^ a, (∃ i : Fin a, digitsOf b a r i ∈ G) → cOut r false = cOut r true) := by
   classical
-  -- Define final carry recursively on digit vectors d : Fin a → ℕ
-  let rec runCarry : ∀ m : ℕ, (Fin m → ℕ) → Bool → Bool
-    | 0, _, c => c
-    | m + 1, d, c => runCarry m (fun i => d i.succ) (step (d 0) c)
   have hrun_sync : ∀ (m : ℕ) (d : Fin m → ℕ), (∃ i : Fin m, d i ∈ G) →
-      ∀ c1 c2 : Bool, runCarry m d c1 = runCarry m d c2 := by
+      ∀ c1 c2 : Bool, runCarry step m d c1 = runCarry step m d c2 := by
     intro m
     induction m with
     | zero => intro _ ⟨i, _⟩; exact Fin.elim0 i
@@ -219,12 +221,14 @@ lemma word_carry_prop (b a : ℕ) (hb : 8 ≤ b) (T G : Finset ℕ)
       ∃ x ∈ Fintype.piFinset (fun _ : Fin m => T),
       ∃ y ∈ Fintype.piFinset (fun _ : Fin m => T),
         (evalWord b m x : ℤ) - (evalWord b m y : ℤ) =
-          (evalWord b m d : ℤ) + (if e then 1 else 0) - (if runCarry m d e then (b ^ m : ℤ) else 0) := by
+          (evalWord b m d : ℤ) + (if e then 1 else 0) - (if runCarry step m d e then (b ^ m : ℤ) else 0) := by
     intro m
     induction m with
     | zero =>
       intro d _ e
-      refine ⟨Fin.elim0, by simp, Fin.elim0, by simp, ?_⟩
+      have hmem0 : (Fin.elim0 : Fin 0 → ℕ) ∈ Fintype.piFinset (fun _ : Fin 0 => T) := by
+        rw [Fintype.mem_piFinset]; intro i; exact Fin.elim0 i
+      refine ⟨Fin.elim0, hmem0, Fin.elim0, hmem0, ?_⟩
       cases e <;> simp [evalWord, runCarry]
     | succ m ih =>
       intro d hd e
@@ -264,9 +268,9 @@ lemma word_carry_prop (b a : ℕ) (hb : 8 ≤ b) (T G : Finset ℕ)
       have hsub : ((x0 : ℤ) + (b : ℤ) * (evalWord b m xt : ℤ)) - ((y0 : ℤ) + (b : ℤ) * (evalWord b m yt : ℤ))
           = ((x0 : ℤ) - (y0 : ℤ)) + (b : ℤ) * ((evalWord b m xt : ℤ) - (evalWord b m yt : ℤ)) := by ring
       rw [hsub, h0, ht]
-      cases step (d 0) e <;> cases runCarry m (fun i => d i.succ) (step (d 0) e) <;>
+      cases step (d 0) e <;> cases runCarry step m (fun i => d i.succ) (step (d 0) e) <;>
         simp only [Bool.false_eq_true, ↓reduceIte, mul_zero, sub_zero, add_zero, hpow] <;> ring
-  refine ⟨fun r e => runCarry a (digitsOf b a r) e, ?_, ?_⟩
+  refine ⟨fun r e => runCarry step a (digitsOf b a r) e, ?_, ?_⟩
   · intro r hr e
     obtain ⟨x, hx, y, hy, hEq⟩ := hrun_rep a (digitsOf b a r) (digitsOf_lt b a r (by omega)) e
     rw [evalWord_digitsOf b a r (by omega) hr] at hEq
@@ -307,17 +311,35 @@ theorem lemma3_carry_basis (η : ℝ) (hη : 0 < η) (V0 : ℕ) :
   --   (u + 4*√u + 4) / (u - 1) = 1 + (4*√u + 5) / (u - 1) ≤ 1 + 10 / √u!
   -- Choose δ > 0 with (1 + δ)^a ≤ 1 + η, then pick u ≥ max 100 (V0 + 2) with 10 / √u ≤ δ!
   have hδ_ex : ∃ δ : ℝ, 0 < δ ∧ (1 + δ) ^ a ≤ 1 + η := by
-    have hcont : Filter.Tendsto (fun x : ℝ => (1 + x) ^ a) (nhds 0) (nhds ((1 + 0) ^ a)) :=
-      ((continuous_const.add continuous_id).pow a).continuousAt
-    simp only [add_zero, one_pow] at hcont
-    have hmem : Set.Iio (1 + η) ∈ nhds (1 : ℝ) := Iio_mem_nhds (by linarith)
-    have hpre := hcont hmem
-    rw [Metric.mem_nhds_iff] at hpre
-    obtain ⟨ε, hε_pos, hε⟩ := hpre
-    refine ⟨ε / 2, by linarith, ?_⟩
-    have hdist : dist (ε / 2) (0 : ℝ) < ε := by
-      rw [Real.dist_eq, sub_zero, abs_of_pos (by linarith)]; linarith
-    exact le_of_lt (hε hdist)
+    have hbern : ∀ (x : ℝ), 0 ≤ x → ∀ (m : ℕ), (m : ℝ) * x ≤ 1 / 2 → (1 + x) ^ m ≤ 1 + 2 * (m : ℝ) * x := by
+      intro x hx m
+      induction m with
+      | zero => intro _; simp
+      | succ m ih =>
+        intro hmx
+        have hmx' : (m : ℝ) * x ≤ 1 / 2 := by
+          have : (m : ℝ) ≤ ((m + 1 : ℕ) : ℝ) := by exact_mod_cast Nat.le_succ m
+          nlinarith
+        have hih := ih hmx'
+        rw [pow_succ]
+        have h1 : (1 + x) ^ m * (1 + x) ≤ (1 + 2 * (m : ℝ) * x) * (1 + x) := by gcongr
+        have hcast : ((m + 1 : ℕ) : ℝ) = (m : ℝ) + 1 := by push_cast; ring
+        rw [hcast]
+        nlinarith [mul_nonneg (show (0 : ℝ) ≤ (m : ℝ) by positivity) (sq_nonneg x)]
+    let δ0 : ℝ := min (1 / (2 * (a : ℝ))) (η / (2 * (a : ℝ)))
+    have ha_r_pos : (0 : ℝ) < (a : ℝ) := by exact_mod_cast ha_pos
+    have hδ0_pos : 0 < δ0 := lt_min (by positivity) (by positivity)
+    have h1 : (a : ℝ) * δ0 ≤ 1 / 2 := by
+      have hle : δ0 ≤ 1 / (2 * (a : ℝ)) := min_le_left _ _
+      have := mul_le_mul_of_nonneg_left hle ha_r_pos.le
+      calc (a : ℝ) * δ0 ≤ (a : ℝ) * (1 / (2 * (a : ℝ))) := this
+        _ = 1 / 2 := by field_simp [ha_r_pos.ne']
+    have h2 : 2 * (a : ℝ) * δ0 ≤ η := by
+      have hle : δ0 ≤ η / (2 * (a : ℝ)) := min_le_right _ _
+      have := mul_le_mul_of_nonneg_left hle (by positivity : (0 : ℝ) ≤ 2 * (a : ℝ))
+      calc 2 * (a : ℝ) * δ0 ≤ 2 * (a : ℝ) * (η / (2 * (a : ℝ))) := this
+        _ = η := by field_simp [ha_r_pos.ne']
+    exact ⟨δ0, hδ0_pos, le_trans (hbern δ0 hδ0_pos.le a h1) (by linarith)⟩
   obtain ⟨δ, hδ_pos, hδ_pow⟩ := hδ_ex
   -- Pick prime u ≥ max (max 100 (V0 + 2)) (⌈(10 / δ)^2⌉ + 4)
   let U0 : ℕ := max (max 100 (V0 + 2)) (Nat.ceil ((10 / δ) ^ 2) + 4)
@@ -326,6 +348,7 @@ theorem lemma3_carry_basis (η : ℝ) (hη : 0 < η) (V0 : ℕ) :
   have huV0 : V0 + 2 ≤ u := le_trans (le_trans (le_max_right _ _) (le_max_left _ _)) hu_ge
   have hu_delta : Nat.ceil ((10 / δ) ^ 2) + 4 ≤ u := le_trans (le_max_right _ _) hu_ge
   let b := u * (u - 1)
+  have hu_sub1 : 99 ≤ u - 1 := by omega
   have hb_ge24 : 24 ≤ b := by nlinarith
   have hb_ge : 8 ≤ b := by omega
   have hb_gt_V0 : V0 < b := by nlinarith
@@ -377,14 +400,17 @@ theorem lemma3_carry_basis (η : ℝ) (hη : 0 < η) (V0 : ℕ) :
     -- Show (T.card : ℝ) / Real.sqrt b ≤ 1 + δ
     have hsqrt_b_pos : (0 : ℝ) < Real.sqrt b := Real.sqrt_pos.mpr (by positivity)
     have hratio : (T.card : ℝ) / Real.sqrt b ≤ 1 + δ := by
+      have hu_r : (100 : ℝ) ≤ (u : ℝ) := by exact_mod_cast hu100
       have h1 : (T.card : ℝ) ≤ (u : ℝ) + 4 * Real.sqrt u + 4 := by
         have hs : (Nat.sqrt u : ℝ) ≤ Real.sqrt u := by
           rw [← Real.sqrt_sq (Nat.cast_nonneg (Nat.sqrt u))]
-          exact Real.sqrt_le_sqrt (by exact_mod_cast Nat.sqrt_le u)
+          apply Real.sqrt_le_sqrt
+          rw [sq]
+          exact_mod_cast Nat.sqrt_le u
         have hT' : (T.card : ℝ) ≤ (u : ℝ) + 4 * ((Nat.sqrt u : ℝ) + 1) := by exact_mod_cast hT_le
         linarith
       have h2 : (u : ℝ) - 1 ≤ Real.sqrt b := by
-        rw [← Real.sqrt_sq (by positivity : (0 : ℝ) ≤ (u : ℝ) - 1)]
+        rw [← Real.sqrt_sq (by linarith : (0 : ℝ) ≤ (u : ℝ) - 1)]
         apply Real.sqrt_le_sqrt
         have hb_real : (b : ℝ) = (u : ℝ) * ((u : ℝ) - 1) := by
           have : b = u * (u - 1) := rfl
@@ -423,7 +449,13 @@ theorem lemma3_carry_basis (η : ℝ) (hη : 0 < η) (V0 : ℕ) :
         _ ≤ (1 + δ) * Real.sqrt b := by nlinarith
     have hsqrt_v : Real.sqrt v = (Real.sqrt b) ^ a := by
       have hv_real : (v : ℝ) = (b : ℝ) ^ a := by exact_mod_cast rfl
-      rw [hv_real, Real.sqrt_pow (Nat.cast_nonneg b)]
+      rw [hv_real]
+      have hsqrt_pow : ∀ k : ℕ, Real.sqrt ((b : ℝ) ^ k) = (Real.sqrt (b : ℝ)) ^ k := by
+        intro k
+        induction k with
+        | zero => simp
+        | succ k ih => rw [pow_succ, pow_succ, Real.sqrt_mul (by positivity), ih]
+      exact hsqrt_pow a
     calc (P.card : ℝ) ≤ (T.card : ℝ) ^ a := by exact_mod_cast hP_le
       _ = ((T.card : ℝ) / Real.sqrt b) ^ a * (Real.sqrt b) ^ a := by
           rw [div_pow, div_mul_cancel₀ _ (pow_ne_zero a hsqrt_b_pos.ne')]

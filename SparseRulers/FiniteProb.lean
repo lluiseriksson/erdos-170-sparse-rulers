@@ -85,7 +85,7 @@ lemma sum_pi_two_coords {t1 t2 : Fin k} (hne : t1 ≠ t2) (f1 f2 : Fin T → ℝ
     rw [Fintype.card_fun, Fintype.card_fin]
     congr 1
     have hsub : (Finset.univ.filter (fun i : Fin k => i ≠ t1 ∧ i ≠ t2)) = Finset.univ \ {t1, t2} := by
-      ext i; simp [and_comm]
+      ext i; simp
     rw [Fintype.card_subtype, hsub, Finset.card_sdiff_of_subset (Finset.subset_univ _), Finset.card_univ,
         Fintype.card_fin, Finset.card_pair hne]
   rw [hcard, Nat.cast_pow]

@@ -255,12 +255,14 @@ theorem simultaneous_hyperplane_cover
     { toFun := fun x => (x, fun d => (lam d b * (x d).1, fun i => lam d b * (x d).2 i))
       map_add' := fun x y => by
         refine Prod.ext rfl (funext fun d => Prod.ext ?_ (funext fun i => ?_))
-        · simp only [Prod.fst_add, Pi.add_apply]; ring
-        · simp only [Prod.snd_add, Pi.add_apply]; ring
+        · change lam d b * ((x d).1 + (y d).1) = lam d b * (x d).1 + lam d b * (y d).1; ring
+        · change lam d b * ((x d).2 i + (y d).2 i) = lam d b * (x d).2 i + lam d b * (y d).2 i; ring
       map_smul' := fun c x => by
         refine Prod.ext rfl (funext fun d => Prod.ext ?_ (funext fun i => ?_))
-        · simp only [Prod.smul_fst, Pi.smul_apply, RingHom.id_apply, Algebra.smul_def]; ring
-        · simp only [Prod.smul_snd, Pi.smul_apply, RingHom.id_apply, Algebra.smul_def]; ring }
+        · change lam d b * (c • (x d).1) = c • (lam d b * (x d).1)
+          simp only [Algebra.smul_def]; ring
+        · change lam d b * (c • (x d).2 i) = c • (lam d b * (x d).2 i)
+          simp only [Algebra.smul_def]; ring }
   have hgB_inj : ∀ b, Function.Injective (gB b) := fun b x y hEq => congrArg Prod.fst hEq
   let Db (b : B) : Submodule F (HCW D B E) := LinearMap.range (gB b)
   have hDb_rank : ∀ b, finrank F (Db b) = h := fun b =>
@@ -315,13 +317,19 @@ theorem simultaneous_hyperplane_cover
               split_ifs <;> ring
           map_smul' := fun c u => by
             refine Prod.ext ?_ (funext fun i => ?_)
-            · simp only [Prod.smul_fst, Prod.smul_snd, Pi.smul_apply, RingHom.id_apply, Algebra.smul_def]
-              rw [mul_add, Finset.mul_sum]
+            · change lam d b * (c • u.1) + ∑ i : B, (c • u.2 i - c • u.1) =
+                c • (lam d b * u.1 + ∑ i : B, (u.2 i - u.1))
+              simp only [Algebra.smul_def, mul_add, Finset.mul_sum]
               congr 1
               · ring
               · refine Finset.sum_congr rfl fun i _ => by ring
-            · simp only [Prod.smul_fst, Prod.smul_snd, Pi.smul_apply, RingHom.id_apply,
-                LinearMap.map_smul, smul_eq_mul, map_mul, Algebra.smul_def]
+            · change lam d i * (c • u.2 i) +
+                  (if i = b then (c • u.1 - algebraMap F E (f (c • u.1)) * w)
+                   else (lam d b - lam d i) * (c • u.1)) =
+                c • (lam d i * u.2 i +
+                  if i = b then (u.1 - algebraMap F E (f u.1) * w)
+                  else (lam d b - lam d i) * u.1)
+              simp only [LinearMap.map_smul, smul_eq_mul, map_mul, Algebra.smul_def]
               split_ifs <;> ring }
       (T, (0, Pi.single b w))
     else
@@ -329,12 +337,14 @@ theorem simultaneous_hyperplane_cover
         { toFun := fun u => (lamRes * u.1, fun i => lamRes * u.2 i)
           map_add' := fun u1 u2 => by
             refine Prod.ext ?_ (funext fun i => ?_)
-            · simp only [Prod.fst_add]; ring
-            · simp only [Prod.snd_add, Pi.add_apply]; ring
+            · change lamRes * (u1.1 + u2.1) = lamRes * u1.1 + lamRes * u2.1; ring
+            · change lamRes * (u1.2 i + u2.2 i) = lamRes * u1.2 i + lamRes * u2.2 i; ring
           map_smul' := fun c u => by
             refine Prod.ext ?_ (funext fun i => ?_)
-            · simp only [Prod.smul_fst, RingHom.id_apply, Algebra.smul_def]; ring
-            · simp only [Prod.smul_snd, Pi.smul_apply, RingHom.id_apply, Algebra.smul_def]; ring }
+            · change lamRes * (c • u.1) = c • (lamRes * u.1)
+              simp only [Algebra.smul_def]; ring
+            · change lamRes * (c • u.2 i) = c • (lamRes * u.2 i)
+              simp only [Algebra.smul_def]; ring }
       (T, (1, 0))
 
   have hed_ne : ∀ y d, (blockData y d).2 ≠ 0 := by
@@ -468,7 +478,7 @@ theorem simultaneous_hyperplane_cover
       have hif : (if b = hyd.choose then (x d).1 - algebraMap F E (f (x d).1) * (linePair (e d ⟨(hyd.choose, y), hyd.choose_spec⟩)).1
           else (lam d hyd.choose - lam d b) * (x d).1) = (x d).1 - algebraMap F E (f (x d).1) * w := by
         rw [if_pos hbd_eq.symm, hw_eq]
-      have hsing : Pi.single hyd.choose (linePair (e d ⟨(hyd.choose, y), hyd.choose_spec⟩)).1 b = w := by
+      have hsing : Pi.single (M := fun _ : B => E) hyd.choose (linePair (e d ⟨(hyd.choose, y), hyd.choose_spec⟩)).1 b = w := by
         rw [hw_eq, hbd_eq, Pi.single_eq_same]
       rw [hif, hsing, Algebra.smul_def] at h2
       linear_combination h2
@@ -492,8 +502,7 @@ theorem simultaneous_hyperplane_cover
     have hxd2_ne : ∀ i, i ≠ b → (x d).2 i = (x d).1 := by
       intro i hi
       have h2 := congrFun (congrArg Prod.snd hd_eq) i
-      simp only [LinearMap.coe_mk, AddHom.coe_mk, Prod.snd_add, Pi.add_apply, Prod.smul_snd,
-        Pi.smul_apply, zero_smul, Pi.zero_apply, add_zero] at h2
+      simp only [LinearMap.coe_mk, AddHom.coe_mk, zero_smul, add_zero] at h2
       have hne_ch : i ≠ hyd.choose := by rw [hbd_eq]; exact hi
       rw [if_neg hne_ch, hbd_eq] at h2
       have hdiff : (lam d b - lam d i) * ((x d).1 - (x d).2 i) = 0 := by linear_combination h2
@@ -502,7 +511,7 @@ theorem simultaneous_hyperplane_cover
     -- Central coordinate at block d gives (x d).2 b = (x d).1
     have hxd2_b : (x d).2 b = (x d).1 := by
       have h1 := congrArg Prod.fst hd_eq
-      simp only [LinearMap.coe_mk, AddHom.coe_mk, Prod.fst_add, Prod.smul_fst, zero_smul, add_zero] at h1
+      simp only [LinearMap.coe_mk, AddHom.coe_mk, zero_smul, add_zero] at h1
       rw [hbd_eq] at h1
       have hsum0 : ∑ i : B, ((x d).2 i - (x d).1) = 0 := by linear_combination h1
       have hsingle : ∑ i : B, ((x d).2 i - (x d).1) = (x d).2 b - (x d).1 := by
@@ -591,11 +600,14 @@ theorem simultaneous_hyperplane_cover
       · subst d'
         simp only [constVec, Pi.single_eq_same]
         refine Prod.ext ?_ (funext fun i => ?_)
-        · rw [hxd1]; calc lam d b * (algebraMap F E α * w) = algebraMap F E α * (lam d b * w) := by ring
+        · dsimp only; rw [hxd1]
+          calc lam d b * (algebraMap F E α * w) = algebraMap F E α * (lam d b * w) := by ring
             _ = algebraMap F E α * z0 := by rw [hlam_mul_w]
-        · rw [hxd2 i]; calc lam d b * (algebraMap F E α * w) = algebraMap F E α * (lam d b * w) := by ring
+        · dsimp only; rw [hxd2 i]
+          calc lam d b * (algebraMap F E α * w) = algebraMap F E α * (lam d b * w) := by ring
             _ = algebraMap F E α * z0 := by rw [hlam_mul_w]
-      · simp [constVec, hd', hxd'_zero d' hd']
+      · simp only [constVec, Pi.single_eq_of_ne hd', hxd'_zero d' hd']
+        refine Prod.ext (by simp) (funext fun _ => by simp)
 
   -- Finally prove the covering property for every d : D and ϕ : V
   have hcover : ∀ d : D, ∀ ϕ : V, ∃ p ∈ M d, ϕ ∈ P p.1 ⊔ R p.2 := by
@@ -636,7 +648,8 @@ theorem simultaneous_hyperplane_cover
       · refine ⟨some (uv.1 * uv.2⁻¹), ?_⟩
         have hpm : planeMap uv = uv.2 • constVec d (linePair (some (uv.1 * uv.2⁻¹))).1 (linePair (some (uv.1 * uv.2⁻¹))).2 := by
           rw [← hconst_smul]
-          simp only [planeMap, linePair, map_mul, map_inv₀, mul_one]
+          dsimp only [planeMap, LinearMap.coe_mk, AddHom.coe_mk, linePair]
+          rw [map_mul, map_inv₀, mul_one]
           congr 1
           have hinv : algebraMap F E uv.2 ≠ 0 := (map_ne_zero (algebraMap F E)).mpr hv0
           calc algebraMap F E uv.1 + θ * algebraMap F E uv.2
