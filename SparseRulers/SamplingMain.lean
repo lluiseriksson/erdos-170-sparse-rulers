@@ -71,7 +71,6 @@ lemma exists_ticket_map (q p : ℕ) [NeZero p] (hell : ellParam q ≤ nParam p) 
         dsimp only at h1 h2 hEq
         subst h1; subst h2
         congr 1
-        exact Fin.ext (congrArg Fin.val hEq)
       · intro b _
         exact ⟨⟨⟨y, hy⟩, b⟩, Finset.mem_filter.mpr ⟨Finset.mem_univ _, rfl⟩, rfl⟩
     rw [hcard_fin, Finset.card_univ, Fintype.card_fin]
@@ -203,6 +202,7 @@ private lemma card_AD_eq (q p : ℕ) [NeZero p]
   · refine Finset.sum_congr rfl fun y hy => ?_
     exact hpos_fib y (Finset.mem_filter.mp hy).1
   · intro y1 _ y2 _ hne
+    change Disjoint _ _
     rw [Finset.disjoint_left]
     intro t h1 h2
     exact hne ((Finset.mem_filter.mp h1).2.symm.trans (Finset.mem_filter.mp h2).2)
@@ -218,6 +218,7 @@ private lemma sum_card_AbD_eq (q p : ℕ) [NeZero p]
     · rintro ⟨_, _, hy, _⟩; exact hy
   rw [hpart, Finset.card_biUnion]
   intro b1 _ b2 _ hne
+  change Disjoint _ _
   rw [Finset.disjoint_left]
   intro t h1 h2
   obtain ⟨_, hb1⟩ := (Finset.mem_filter.mp h1).2
@@ -336,6 +337,7 @@ private lemma per_target_fail_bound (q p : ℕ) [Fact q.Prime] [Fact p.Prime]
       calc μ = ((kParam q p : ℝ) / (totalTickets q p : ℝ)) * ((AD q p posOf D).card : ℝ) := by ring
         _ = ((q : ℝ) / ((scale : ℝ) * (p : ℝ) * (ellParam q : ℝ))) * ((AD q p posOf D).card : ℝ) := by rw [hkT]
         _ = (q : ℝ) * ((AD q p posOf D).card : ℝ) / ((scale : ℝ) * (p : ℝ) * (ellParam q : ℝ)) := by ring
+    have hsc_pos : (0 : ℝ) < (scale : ℝ) := by rw [hsc]; norm_num
     rw [hμ_eq, le_div_iff₀ (by positivity : (0 : ℝ) < (scale : ℝ) * (p : ℝ) * (ellParam q : ℝ)), hsc]
     have hell_big : (10 ^ 80 : ℝ) ≤ (ellParam q : ℝ) := by exact_mod_cast hell80
     exact mu_lower_arith hp_r_pos hell_big hq_r_pos hAD_lo
@@ -354,7 +356,7 @@ private lemma per_target_fail_bound (q p : ℕ) [Fact q.Prime] [Fact p.Prime]
     intro ω
     have hZ_sum : Z ω = ∑ b ∈ baseline p, (Zb b ω : ℝ) := by
       have h1 : Z ω = ((Finset.univ.filter (fun i : Fin (kParam q p) => ω i ∈ AD q p posOf D)).card : ℝ) := by
-        simp [Z]
+        simp only [Z, Finset.sum_boole]
       rw [h1]
       have hpart : Finset.univ.filter (fun i : Fin (kParam q p) => ω i ∈ AD q p posOf D) =
           (baseline p).biUnion (fun b => Finset.univ.filter (fun i : Fin (kParam q p) => ω i ∈ AbD q p posOf D b)) := by
@@ -366,6 +368,7 @@ private lemma per_target_fail_bound (q p : ℕ) [Fact q.Prime] [Fact p.Prime]
       rw [hpart, Finset.card_biUnion]
       · simp [Zb]
       · intro b1 _ b2 _ hne
+        change Disjoint _ _
         rw [Finset.disjoint_left]
         intro i h1 h2
         obtain ⟨_, hb1⟩ := (Finset.mem_filter.mp (Finset.mem_filter.mp h1).2).2
@@ -374,7 +377,7 @@ private lemma per_target_fail_bound (q p : ℕ) [Fact q.Prime] [Fact p.Prime]
     rw [hZ_sum]
     have hdist_sum : ((distinctB q p posOf D ω).card : ℝ) =
         ∑ b ∈ baseline p, if 1 ≤ Zb b ω then (1 : ℝ) else 0 := by
-      rw [← Finset.sum_boole]
+      rw [Finset.sum_boole]
       congr 1
       ext b
       simp only [distinctB, Zb, Finset.mem_filter, Finset.card_pos, Finset.Nonempty]
@@ -461,7 +464,8 @@ private lemma per_target_fail_bound (q p : ℕ) [Fact q.Prime] [Fact p.Prime]
           Finset.sum_le_sum hterm
       _ = (((totalTickets q p) ^ (kParam q p) : ℕ) : ℝ) * (4 / (q : ℝ)) *
             ((kParam q p : ℝ) * (∑ b ∈ baseline p, ((AbD q p posOf D b).card : ℝ)) / (totalTickets q p : ℝ)) := by
-          rw [← Finset.mul_sum]; congr 1; rw [Finset.mul_sum, ← Finset.sum_div]
+          rw [← Finset.mul_sum]; congr 1
+          simp only [div_eq_mul_inv, ← Finset.sum_mul, Finset.mul_sum]
       _ = (((totalTickets q p) ^ (kParam q p) : ℕ) : ℝ) * (4 * μ / (q : ℝ)) := by
           have hsum_ab : ∑ b ∈ baseline p, ((AbD q p posOf D b).card : ℝ) = ((AD q p posOf D).card : ℝ) := by
             exact_mod_cast sum_card_AbD_eq q p posOf D
@@ -469,7 +473,8 @@ private lemma per_target_fail_bound (q p : ℕ) [Fact q.Prime] [Fact p.Prime]
   calc ∑ ω : Ω, (if (distinctB q p posOf D ω).card ≤ q then (1 : ℝ) else 0)
       ≤ ∑ ω : Ω, ((Z ω - μ) ^ 2 / ξ ^ 2 + C ω / ξ) := Finset.sum_le_sum fun ω _ => hpt ω
     _ = (∑ ω : Ω, (Z ω - μ) ^ 2) / ξ ^ 2 + (∑ ω : Ω, C ω) / ξ := by
-        rw [Finset.sum_add_distrib, ← Finset.sum_div, ← Finset.sum_div]
+        rw [Finset.sum_add_distrib]
+        simp only [div_eq_mul_inv, ← Finset.sum_mul]
     _ ≤ ((((totalTickets q p) ^ (kParam q p) : ℕ) : ℝ) * μ) / ξ ^ 2 +
           ((((totalTickets q p) ^ (kParam q p) : ℕ) : ℝ) * (4 * μ / (q : ℝ))) / ξ := by
         gcongr
@@ -480,6 +485,7 @@ private lemma per_target_fail_bound (q p : ℕ) [Fact q.Prime] [Fact p.Prime]
         have h1 : (q : ℝ) ≤ μ := by linarith
         have h2 : (10000000000 : ℝ) / μ ≤ 10000000000 / (q : ℝ) :=
           div_le_div_of_nonneg_left (by norm_num) hq_r_pos h1
+        have hadd : (10000400000 : ℝ) / (q : ℝ) = 10000000000 / (q : ℝ) + 400000 / (q : ℝ) := by ring
         linarith
 
 /-- Step 3: Averaging over `Ω = Fin k → Fin T` yields a deterministic realization `ω`. -/
@@ -500,7 +506,7 @@ private lemma exists_good_sample (q p : ℕ) [Fact q.Prime] [Fact p.Prime]
         (Fintype.card Ω : ℝ) * (((intTargets q p).card : ℝ) * ((10000400000 : ℝ) / (q : ℝ))) := by
     rw [Finset.sum_comm]
     have hcard_Ω : (Fintype.card Ω : ℝ) = (((totalTickets q p) ^ (kParam q p) : ℕ) : ℝ) := by
-      simp [Ω, Fintype.card_fun, Fintype.card_fin]
+      simp [Ω, Fintype.card_fin]
     rw [hcard_Ω]
     calc ∑ D ∈ intTargets q p, ∑ ω : Ω, (if (distinctB q p posOf D ω).card ≤ q then (1 : ℝ) else 0)
         ≤ ∑ _D ∈ intTargets q p,
@@ -540,7 +546,7 @@ private lemma omitted_targets_bound (q p : ℕ) [Fact q.Prime] [Fact p.Prime]
     have hfilt_le : ((Finset.range (nParam p)).filter (fun d => ¬ isInterior q p d)).card ≤ ellParam q + 5 := by
       have h1 : (Finset.range (nParam p)).filter (fun d => ¬ isInterior q p d) ⊆
           Finset.Ico (nParam p - ellParam q) (nParam p) ∪
-            (Finset.range (nParam p)).filter (fun d => (d : ZMod p) = 0) := by
+            (Finset.range (nParam p)).filter (fun d : ℕ => (d : ZMod p) = 0) := by
         intro d hd
         obtain ⟨hd_lt, hnot⟩ := Finset.mem_filter.mp hd
         have hd_lt' := Finset.mem_range.mp hd_lt
@@ -551,16 +557,14 @@ private lemma omitted_targets_bound (q p : ℕ) [Fact q.Prime] [Fact p.Prime]
         · exact Finset.mem_union_left _ (Finset.mem_Ico.mpr ⟨by omega, hd_lt'⟩)
       calc ((Finset.range (nParam p)).filter (fun d => ¬ isInterior q p d)).card
           ≤ (Finset.Ico (nParam p - ellParam q) (nParam p)).card +
-              ((Finset.range (nParam p)).filter (fun d => (d : ZMod p) = 0)).card :=
+              ((Finset.range (nParam p)).filter (fun d : ℕ => (d : ZMod p) = 0)).card :=
             (Finset.card_le_card h1).trans (Finset.card_union_le _ _)
         _ ≤ ellParam q + 5 := by
             have hico : (Finset.Ico (nParam p - ellParam q) (nParam p)).card = ellParam q := by
               rw [Nat.card_Ico]; omega
-            have hp_ge2M : 2 * M * scale ≤ p := by
-              have h2M : 2 * M * scale ≤ 10 ^ 120 := by unfold M scale; norm_num
-              exact le_trans h2M hp120
-            have h5 : ((Finset.range (nParam p)).filter (fun d => (d : ZMod p) = 0)).card ≤ 5 :=
-              card_residue_lt_n_le_five p hp_ge2M 0
+            have hp10 : 10 ^ 10 ≤ p := le_trans (by norm_num) hp120
+            have h5 : ((Finset.range (nParam p)).filter (fun d : ℕ => (d : ZMod p) = 0)).card ≤ 5 :=
+              card_residue_lt_n_le_five p hp10 0
             omega
     calc (allTargets p \ intTargets q p).card
         ≤ (((Finset.range (nParam p)).filter (fun d => ¬ isInterior q p d)) ×ˢ (Finset.univ : Finset (ZMod p))).card :=
@@ -572,7 +576,7 @@ private lemma omitted_targets_bound (q p : ℕ) [Fact q.Prime] [Fact p.Prime]
       ((intTargets q p).card : ℝ) * ((10000400000 : ℝ) / (q : ℝ)) := by
     have heq : ((intTargets q p \ Dgood).card : ℝ) =
         ∑ D ∈ intTargets q p, if (distinctB q p posOf D ω).card ≤ q then (1 : ℝ) else 0 := by
-      rw [← Finset.sum_boole]
+      rw [Finset.sum_boole]
       congr 1; ext D; simp [Dgood]
     rw [heq]; exact hω
   have hbad_le : ((allTargets p \ Dgood).card : ℝ) ≤
@@ -606,7 +610,7 @@ private lemma omitted_targets_bound (q p : ℕ) [Fact q.Prime] [Fact p.Prime]
     have hell_big : (10 ^ 40 : ℝ) ≤ (ellParam q : ℝ) := by
       have h40 : (10 ^ 40 : ℕ) ≤ 10 ^ 80 := by norm_num
       exact_mod_cast le_trans h40 hell80
-    have hpow20 : (((10 ^ 20 : ℕ) : ℝ)) = (10 : ℝ) ^ 20 := by push_cast; rfl
+    have hpow20 : (((10 ^ 20 : ℕ) : ℝ)) = (10 : ℝ) ^ 20 := by norm_num
     rw [hpow20]
     have hterm1 : ((ellParam q : ℝ) + 5) * (p : ℝ) ≤ ((nParam p : ℝ) * (p : ℝ)) / (2 * (10 : ℝ) ^ 20) := by
       rw [le_div_iff₀ (by positivity)]
@@ -708,10 +712,14 @@ private lemma extract_disjoint_matchings (q p : ℕ) [NeZero p]
   rw [hwb1] at hsp1; rw [hwb2] at hsp2
   have hD1_pos : 1 ≤ D1.1.1 := by
     have hndvd := (Finset.mem_filter.mp (hDgood_sub D1.1 D1.2).1).2.2
-    by_contra h0; exact hndvd (by have : D1.1.1 = 0 := by omega; rw [this]; exact dvd_zero p)
+    by_contra h0
+    have hzero : D1.1.1 = 0 := by omega
+    exact hndvd (hzero ▸ dvd_zero p)
   have hD2_pos : 1 ≤ D2.1.1 := by
     have hndvd := (Finset.mem_filter.mp (hDgood_sub D2.1 D2.2).1).2.2
-    by_contra h0; exact hndvd (by have : D2.1.1 = 0 := by omega; rw [this]; exact dvd_zero p)
+    by_contra h0
+    have hzero : D2.1.1 = 0 := by omega
+    exact hndvd (hzero ▸ dvd_zero p)
   have hEq : D1.1 = D2.1 := by
     rcases hsp1 with ⟨h1a, h1b⟩ | ⟨h1a, h1b⟩ <;> rcases hsp2 with ⟨h2a, h2b⟩ | ⟨h2a, h2b⟩
     · exact Prod.ext (by omega) (h1b.symm.trans h2b)
@@ -804,7 +812,7 @@ theorem parabola_labeled_set (q p : ℕ) [Fact q.Prime] [Fact p.Prime]
         ⟨Finset.mem_product.mpr ⟨Finset.mem_range.mpr hd, Finset.mem_univ _⟩, hng⟩)
     let v_target : V := eV.symm vec
     have hD_int : isInterior q p d := (Finset.mem_filter.mp (hDgood_sub (d, a) hDgood).1).2
-    have hb2_cases : b2 = 0 ∨ b2 = 1 := by fin_cases b2 <;> simp
+    have hb2_cases : b2 = 0 ∨ b2 = 1 := by fin_cases b2 <;> decide
     rcases hb2_cases with rfl | rfl
     · -- Even target (b2 = 0)
       have hq1 : 1 ≤ q := (Fact.out : q.Prime).one_le
@@ -827,8 +835,10 @@ theorem parabola_labeled_set (q p : ℕ) [Fact q.Prime] [Fact p.Prime]
         Finset.mem_union_left _ (Finset.mem_biUnion.mpr ⟨⟨b2', hb2'⟩, Finset.mem_univ _,
           Finset.mem_image.mpr ⟨-v2, Finset.mem_filter.mpr ⟨Finset.mem_univ _, Submodule.neg_mem _ hv2⟩, rfl⟩⟩),
         h1d, ?_⟩
-      refine Prod.ext h1a (Prod.ext (by simp) ?_)
-      simp only [Prod.snd_sub, map_neg, sub_neg_eq_add, ← map_add, hv12, LinearEquiv.apply_symm_apply]
+      refine Prod.ext h1a (Prod.ext (by change (0 : ZMod 2) - 0 = 0; decide) ?_)
+      change eV v1 - eV (-v2) = vec
+      rw [map_neg, sub_neg_eq_add, ← map_add, hv12]
+      exact eV.apply_symm_apply vec
     · -- Odd target (b2 = 1)
       obtain ⟨⟨b, y⟩, hby_mem, hv_mem⟩ := hcover ⟨(d, a), hDgood⟩ v_target
       obtain ⟨vb, hvb, vy, hvy, hvby⟩ := Submodule.mem_sup.mp hv_mem
@@ -844,8 +854,10 @@ theorem parabola_labeled_set (q p : ℕ) [Fact q.Prime] [Fact p.Prime]
           Finset.mem_union_right _ (Finset.mem_biUnion.mpr ⟨y, Finset.mem_univ _,
             Finset.mem_image.mpr ⟨-vy, Finset.mem_filter.mpr ⟨Finset.mem_univ _, Submodule.neg_mem _ hvy⟩, rfl⟩⟩),
           h1d, ?_⟩
-        refine Prod.ext h1a (Prod.ext (by decide) ?_)
-        simp only [Prod.snd_sub, map_neg, sub_neg_eq_add, ← map_add, hvby, LinearEquiv.apply_symm_apply]
+        refine Prod.ext h1a (Prod.ext (by change (0 : ZMod 2) - 1 = 1; decide) ?_)
+        change eV vb - eV (-vy) = vec
+        rw [map_neg, sub_neg_eq_add, ← map_add, hvby]
+        exact eV.apply_symm_apply vec
       · refine ⟨((posOf (ω y)).1, ((posOf (ω y)).2, 1, eV vy)),
           Finset.mem_union_right _ (Finset.mem_biUnion.mpr ⟨y, Finset.mem_univ _,
             Finset.mem_image.mpr ⟨vy, Finset.mem_filter.mpr ⟨Finset.mem_univ _, hvy⟩, rfl⟩⟩),
@@ -853,8 +865,10 @@ theorem parabola_labeled_set (q p : ℕ) [Fact q.Prime] [Fact p.Prime]
           Finset.mem_union_left _ (Finset.mem_biUnion.mpr ⟨b, Finset.mem_univ _,
             Finset.mem_image.mpr ⟨-vb, Finset.mem_filter.mpr ⟨Finset.mem_univ _, Submodule.neg_mem _ hvb⟩, rfl⟩⟩),
           h1d, ?_⟩
-        refine Prod.ext h1a (Prod.ext (by decide) ?_)
-        simp only [Prod.snd_sub, map_neg, sub_neg_eq_add, ← map_add, add_comm vy vb, hvby, LinearEquiv.apply_symm_apply]
+        refine Prod.ext h1a (Prod.ext (by change (1 : ZMod 2) - 0 = 1; decide) ?_)
+        change eV vy - eV (-vb) = vec
+        rw [map_neg, sub_neg_eq_add, ← map_add, add_comm vy vb, hvby]
+        exact eV.apply_symm_apply vec
   · -- Normalized mark count bound: σ ≤ 1.70875
     have hcard_sub : ∀ (W : Submodule (ZMod q) V),
         (Finset.univ.filter (fun v : V => v ∈ W)).card = q ^ Module.finrank (ZMod q) W := by
@@ -893,7 +907,7 @@ theorem parabola_labeled_set (q p : ℕ) [Fact q.Prime] [Fact p.Prime]
             rw [hk_mul]; exact Nat.add_le_add_right (Nat.mul_le_mul_right _ hb_le) _
         _ = (p + (N - idxA) * mParam p + kTot * sParam p) * q ^ h := by ring
     have hcard_G : Fintype.card G = 2 * p * q ^ (2 * h) := by
-      simp [G, Fintype.card_prod, Fintype.card_fun, Fintype.card_fin, ZMod.card]
+      simp [G, Fintype.card_prod, Fintype.card_fin, ZMod.card]
       ring
     have hden_sqrt : Real.sqrt ((nParam p : ℝ) * (Fintype.card G : ℝ)) =
         Real.sqrt (2 * (nParam p : ℝ) * (p : ℝ)) * (q : ℝ) ^ h := by
@@ -945,16 +959,21 @@ theorem parabola_labeled_set (q p : ℕ) [Fact q.Prime] [Fact p.Prime]
     let fLift : (ℕ × ZMod p) × G2 → ℕ × G := fun x => (x.1.1, (x.1.2, x.2))
     have hfLift_inj : Function.Injective fLift := by
       intro ⟨⟨d1, a1⟩, g1⟩ ⟨⟨d2, a2⟩, g2⟩ hEq
-      simp only [fLift, Prod.mk.injEq] at hEq
-      exact Prod.ext (Prod.ext hEq.1 hEq.2.1) hEq.2.2
+      have hd : d1 = d2 := congrArg Prod.fst hEq
+      have ha : a1 = a2 := congrArg (fun x => x.2.1) hEq
+      have hg : g1 = g2 := congrArg (fun x => x.2.2) hEq
+      exact Prod.ext (Prod.ext hd ha) hg
     have hE_eq_img : E = ((allTargets p \ Dgood) ×ˢ (Finset.univ : Finset G2)).image fLift := by
-      ext ⟨d, ⟨a, g2⟩⟩
+      ext ⟨d, a, g2⟩
       simp only [E, allTargets, fLift, Finset.mem_filter, Finset.mem_product, Finset.mem_univ,
-        and_true, Finset.mem_image, Finset.mem_sdiff, Prod.exists, Prod.mk.injEq]
+        and_true, Finset.mem_image, Finset.mem_sdiff]
       constructor
-      · intro ⟨hd, hnd⟩
-        exact ⟨d, a, g2, ⟨⟨hd, hnd⟩, trivial⟩, rfl, rfl, rfl⟩
-      · rintro ⟨d', a', g2', ⟨⟨hd', hnd'⟩, _⟩, rfl, rfl, rfl⟩
+      · rintro ⟨hd, hnd⟩
+        exact ⟨((d, a), g2), ⟨hd, hnd⟩, rfl⟩
+      · rintro ⟨⟨⟨d', a'⟩, g2'⟩, ⟨hd', hnd'⟩, hEq⟩
+        have h1 : d' = d := congrArg Prod.fst hEq
+        have h2 : a' = a := congrArg (fun x => x.2.1) hEq
+        subst h1; subst h2
         exact ⟨hd', hnd'⟩
     have hE_card : E.card = (allTargets p \ Dgood).card * Fintype.card G2 := by
       rw [hE_eq_img, Finset.card_image_of_injective _ hfLift_inj, Finset.card_product, Finset.card_univ]
