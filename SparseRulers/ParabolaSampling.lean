@@ -430,6 +430,7 @@ private abbrev EupSet (p d : ℕ) [NeZero p] (a : ZMod p) : Finset (ℕ × ZMod 
 private abbrev EdnSet (p d : ℕ) [NeZero p] (a : ZMod p) : Finset (ℕ × ZMod p) :=
   (JdnSet p d).image (fun j => (j, ((j - d : ℕ) : ZMod p) ^ 2 + a))
 
+set_option diagnostics true in
 private lemma eligiblePos_subsets (q p : ℕ) [Fact p.Prime]
     (d : ℕ) (a : ZMod p) (hd_lt_n : d < nParam p) :
     E0Set p d ⊆ eligiblePos p d a ∧
@@ -590,8 +591,6 @@ private lemma eligiblePos_IE_overlap (q p : ℕ) [Fact p.Prime]
     (hbnd _ (Finset.inter_subset_left.trans hEup_sub)).trans (Nat.mul_le_mul_right _ hI3)
   omega
 
-set_option diagnostics true in
-set_option diagnostics.threshold 5 in
 private lemma hextra_card_ge (q p d : ℕ) (hd_le : d + ellParam q ≤ nParam p) :
     ellParam q * bIndicator ((d / mParam p : ℕ) : ℤ) ≤
       ((JupSet p d).filter (fun j => j < ellParam q)).card := by
@@ -609,8 +608,8 @@ private lemma hextra_card_ge (q p d : ℕ) (hd_le : d + ellParam q ≤ nParam p)
       have h2 : j + d < nParam p := by omega
       have hjup : j ∈ JupSet p d := Finset.mem_filter.mpr ⟨Finset.mem_range.mpr hj_lt, h1, h2⟩
       exact Finset.mem_filter.mpr ⟨hjup, hj'⟩
-    rw [← Finset.card_range (ellParam q)]
-    exact Finset.card_le_card hsub
+    calc ellParam q = (Finset.range (ellParam q)).card := (Finset.card_range _).symm
+      _ ≤ ((JupSet p d).filter (fun j => j < ellParam q)).card := Finset.card_le_card hsub
   · simp
 
 private lemma hparab_sum_eq (p d : ℕ) (hd_lt_n : d < nParam p) :
@@ -663,8 +662,8 @@ private lemma Eup_Edn_sum_lower (q p : ℕ) [NeZero p] (d : ℕ) (a : ZMod p)
         ellParam q * ((mParam p - d % mParam p) * S 0 (d / mParam p) + (d % mParam p) * S 1 (d / mParam p))
       = extraCoeff * mParam p * ellParam q * bIndicator ((d / mParam p : ℕ) : ℤ) +
           (ellParam q * (JupSet p d).sum (fun j => w (j / mParam p)) +
-            ellParam q * (JdnSet p d).sum (fun j => w (j / mParam p))) := by
-          rw [hmul_p]
+            ellParam q * (JdnSet p d).sum (fun j => w (j / mParam p))) :=
+          congrArg (extraCoeff * mParam p * ellParam q * bIndicator ((d / mParam p : ℕ) : ℤ) + ·) hmul_p
     _ ≤ extraCoeff * mParam p * ((JupSet p d).filter (fun j => j < ellParam q)).card +
           (ellParam q * (JupSet p d).sum (fun j => w (j / mParam p)) + (JdnSet p d).sum (tWeight q p)) :=
           Nat.add_le_add hmul_ex (Nat.add_le_add_left hEdn_ge _)
@@ -756,8 +755,10 @@ theorem H_D_lower_bound (q p : ℕ) [Fact p.Prime] (hq : 10 ^ 40 ≤ q) (hp : 10
       rw [h1]
       calc (m * minLHS) * (p * ellParam q)
           ≤ ((m - r) * lhs 0 i + r * lhs 1 i) * (p * ellParam q) := Nat.mul_le_mul_right _ hlp_comb
+        _ = (m * M * (wi + c0 * bi) + sComb) * (p * ellParam q) :=
+              congrArg (· * (p * ellParam q)) hlhs_expand
         _ = m * M * wi * (p * ellParam q) + m * M * c0 * bi * (p * ellParam q) +
-            sComb * (p * ellParam q) := by rw [hlhs_expand]; ring
+            sComb * (p * ellParam q) := by ring
         _ ≤ m * M * wi * (p * ellParam q) + m * M * c0 * bi * ((M * m) * ellParam q) +
             sComb * ((M * m) * ellParam q) := by
               have ha1 : m * M * c0 * bi * (p * ellParam q) ≤
