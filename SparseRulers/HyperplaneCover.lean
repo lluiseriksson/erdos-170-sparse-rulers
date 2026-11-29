@@ -43,6 +43,10 @@ lemma exists_functional_eq_one [FiniteDimensional F E] {w : E} (hw : w ≠ 0) :
 
 end Helpers
 
+private abbrev HCU (B E : Type) := E × (B → E)
+private abbrev HCX (D B E : Type) := D → HCU B E
+private abbrev HCW (D B E : Type) := HCX D B E × HCX D B E
+
 /-- Main Simultaneous Hyperplane Cover Lemma (Lemma 2). -/
 theorem simultaneous_hyperplane_cover
     (q : ℕ) [Fact q.Prime]
@@ -194,13 +198,13 @@ theorem simultaneous_hyperplane_cover
         have hmem := hlam_unm b2 h2
         rw [← hEq] at hmem
         simp only [avail, Finset.mem_sdiff, Finset.mem_insert, lineSlopes, Finset.mem_image, Finset.mem_univ, true_and] at hmem
-        exact hmem (Or.inr ⟨_, rfl⟩)
+        exact False.elim (hmem (Or.inr ⟨_, rfl⟩))
       · obtain ⟨y2, hy2⟩ := h2
         rw [hlam_matched b2 y2 hy2] at hEq
         have hmem := hlam_unm b1 h1
         rw [hEq] at hmem
         simp only [avail, Finset.mem_sdiff, Finset.mem_insert, lineSlopes, Finset.mem_image, Finset.mem_univ, true_and] at hmem
-        exact hmem (Or.inr ⟨_, rfl⟩)
+        exact False.elim (hmem (Or.inr ⟨_, rfl⟩))
       · simp only [lam, dif_neg h1, dif_neg h2] at hEq
         have hsub : g ⟨b1, _⟩ = g ⟨b2, _⟩ := Subtype.ext hEq
         exact congrArg Subtype.val (hg_inj hsub)
@@ -222,35 +226,32 @@ theorem simultaneous_hyperplane_cover
   have hlam_match : ∀ d b y (h : (b, y) ∈ M d), lam d b = lineSlope (e d ⟨(b, y), h⟩) :=
     fun d => (hlam_ex d).choose_spec.2.2
 
-  -- Vector spaces U, X, W, V = Dual F W
-  let U := E × (B → E)
-  let X := D → U
-  let W := X × X
-  let V := Module.Dual F W
+  -- Vector spaces HCU, HCX, HCW, V = Dual F HCW (using reducible abbrevs so simp sees Prod/Pi)
   haveI : FiniteDimensional F E := inferInstance
-  haveI : FiniteDimensional F U := inferInstance
-  haveI : FiniteDimensional F X := inferInstance
-  haveI : FiniteDimensional F W := inferInstance
+  haveI : FiniteDimensional F (HCU B E) := inferInstance
+  haveI : FiniteDimensional F (HCX D B E) := inferInstance
+  haveI : FiniteDimensional F (HCW D B E) := inferInstance
+  let V := Module.Dual F (HCW D B E)
   haveI : FiniteDimensional F V := inferInstance
-  let h : ℕ := finrank F X
+  let h : ℕ := finrank F (HCX D B E)
   have hh_pos : 1 ≤ h := by
     have hE_rank : 1 ≤ finrank F E := Module.finrank_pos
-    have hU_rank : 1 ≤ finrank F U := by
+    have hU_rank : 1 ≤ finrank F (HCU B E) := by
       rw [Module.finrank_prod]; omega
-    have hX_rank : finrank F X = Fintype.card D * finrank F U := by
+    have hX_rank : finrank F (HCX D B E) = Fintype.card D * finrank F (HCU B E) := by
       rw [Module.finrank_pi_fintype, Finset.sum_const, Finset.card_univ, smul_eq_mul]
     have hD_pos : 1 ≤ Fintype.card D := Fintype.card_pos
-    change 1 ≤ finrank F X
+    change 1 ≤ finrank F (HCX D B E)
     rw [hX_rank]
     exact Nat.mul_pos hD_pos hU_rank
-  have hW_rank : finrank F W = 2 * h := by
-    change finrank F (X × X) = 2 * finrank F X
+  have hW_rank : finrank F (HCW D B E) = 2 * h := by
+    change finrank F (HCX D B E × HCX D B E) = 2 * finrank F (HCX D B E)
     rw [Module.finrank_prod]; omega
   have hV_rank : finrank F V = 2 * h := by
     rw [Subspace.dual_finrank_eq, hW_rank]
 
-  -- Subspaces D_b ⊆ W of dimension h
-  let gB (b : B) : X →ₗ[F] W :=
+  -- Subspaces D_b ⊆ HCW D B E of dimension h
+  let gB (b : B) : HCX D B E →ₗ[F] HCW D B E :=
     { toFun := fun x => (x, fun d => (lam d b * (x d).1, fun i => lam d b * (x d).2 i))
       map_add' := fun x y => by
         refine Prod.ext rfl (funext fun d => Prod.ext ?_ (funext fun i => ?_))
@@ -261,7 +262,7 @@ theorem simultaneous_hyperplane_cover
         · simp only [Prod.smul_fst, Pi.smul_apply, RingHom.id_apply, Algebra.smul_def]; ring
         · simp only [Prod.smul_snd, Pi.smul_apply, RingHom.id_apply, Algebra.smul_def]; ring }
   have hgB_inj : ∀ b, Function.Injective (gB b) := fun b x y hEq => congrArg Prod.fst hEq
-  let Db (b : B) : Submodule F W := LinearMap.range (gB b)
+  let Db (b : B) : Submodule F (HCW D B E) := LinearMap.range (gB b)
   have hDb_rank : ∀ b, finrank F (Db b) = h := fun b =>
     LinearMap.finrank_range_of_inj (hgB_inj b)
   have hDb_disj : ∀ b b', b ≠ b' → Db b ⊓ Db b' = ⊥ := by
@@ -277,11 +278,11 @@ theorem simultaneous_hyperplane_cover
       have hlam_ne : lam d b ≠ lam d b' := fun heq => hne (hlam_inj d heq)
       have hsub_ne : lam d b - lam d b' ≠ 0 := sub_ne_zero.mpr hlam_ne
       ext
-      · have h1 := congrArg Prod.fst hzd
+      · have h1 : lam d b * (x1 d).1 = lam d b' * (x1 d).1 := congrArg Prod.fst hzd
         have : (lam d b - lam d b') * (x1 d).1 = 0 := by rw [sub_mul, h1, sub_self]
         exact (mul_eq_zero.mp this).resolve_left hsub_ne
       · rename_i i
-        have h2 := congrFun (congrArg Prod.snd hzd) i
+        have h2 : lam d b * (x1 d).2 i = lam d b' * (x1 d).2 i := congrFun (congrArg Prod.snd hzd) i
         have : (lam d b - lam d b') * (x1 d).2 i = 0 := by rw [sub_mul, h2, sub_self]
         exact (mul_eq_zero.mp this).resolve_left hsub_ne
     subst hx0
@@ -289,14 +290,14 @@ theorem simultaneous_hyperplane_cover
     refine Prod.ext rfl (funext fun d => Prod.ext ?_ (funext fun i => ?_)) <;> simp [gB]
 
   -- Block maps T_y d and vectors e_y d for each y : Y
-  let blockData (y : Y) (d : D) : (U →ₗ[F] U) × U :=
+  let blockData (y : Y) (d : D) : (HCU B E →ₗ[F] HCU B E) × HCU B E :=
     if hy : ∃ b, (b, y) ∈ M d then
       let b := hy.choose
       let hby : (b, y) ∈ M d := hy.choose_spec
       let w : E := (linePair (e d ⟨(b, y), hby⟩)).1
       have hw : w ≠ 0 := hline_fst_ne _
       let f : E →ₗ[F] F := (exists_functional_eq_one hw).choose
-      let T : U →ₗ[F] U :=
+      let T : HCU B E →ₗ[F] HCU B E :=
         { toFun := fun u =>
             ( lam d b * u.1 + ∑ i : B, (u.2 i - u.1),
               fun i => lam d i * u.2 i +
@@ -324,7 +325,7 @@ theorem simultaneous_hyperplane_cover
               split_ifs <;> ring }
       (T, (0, Pi.single b w))
     else
-      let T : U →ₗ[F] U :=
+      let T : HCU B E →ₗ[F] HCU B E :=
         { toFun := fun u => (lamRes * u.1, fun i => lamRes * u.2 i)
           map_add' := fun u1 u2 => by
             refine Prod.ext ?_ (funext fun i => ?_)
@@ -348,7 +349,7 @@ theorem simultaneous_hyperplane_cover
       have h1 := congrArg Prod.fst h0
       simp only [Prod.fst_zero, one_ne_zero] at h1
 
-  let gY (y : Y) : (X × F) →ₗ[F] W :=
+  let gY (y : Y) : (HCX D B E × F) →ₗ[F] HCW D B E :=
     { toFun := fun xc => (xc.1, fun d => (blockData y d).1 (xc.1 d) + xc.2 • (blockData y d).2)
       map_add' := fun a b =>
         Prod.ext rfl (funext fun d => by
@@ -370,7 +371,7 @@ theorem simultaneous_hyperplane_cover
     have hsub : (c1 - c2) • (blockData y d0).2 = 0 := by rw [sub_smul, hsmul, sub_self]
     have hc : c1 - c2 = 0 := (smul_eq_zero.mp hsub).resolve_right (hed_ne y d0)
     exact Prod.ext rfl (sub_eq_zero.mp hc)
-  let D'y (y : Y) : Submodule F W := LinearMap.range (gY y)
+  let D'y (y : Y) : Submodule F (HCW D B E) := LinearMap.range (gY y)
   have hD'y_rank : ∀ y, finrank F (D'y y) = h + 1 := by
     intro y
     rw [LinearMap.finrank_range_of_inj (hgY_inj y), Module.finrank_prod, Module.finrank_self]
@@ -381,11 +382,13 @@ theorem simultaneous_hyperplane_cover
 
   have hP_rank : ∀ b, finrank F (P b) = h := by
     intro b
+    change finrank F (Db b).dualAnnihilator = h
     have hsum := Subspace.finrank_add_finrank_dualAnnihilator_eq (Db b)
     rw [hDb_rank b, hW_rank] at hsum
     omega
   have hR_rank : ∀ y, finrank F (R y) = h - 1 := by
     intro y
+    change finrank F (D'y y).dualAnnihilator = h - 1
     have hsum := Subspace.finrank_add_finrank_dualAnnihilator_eq (D'y y)
     rw [hD'y_rank y, hW_rank] at hsum
     omega
@@ -395,8 +398,32 @@ theorem simultaneous_hyperplane_cover
     rw [← Subspace.dualAnnihilator_inf_eq, hDb_disj b b' hne, Submodule.dualAnnihilator_bot]
 
   -- Key intersection characterization: for (b, y) ∈ M d, Db b ⊓ D'y y ⊆ F • constVec d w z
-  let constVec (d : D) (w z : E) : W :=
+  let constVec (d : D) (w z : E) : HCW D B E :=
     (Pi.single d (w, fun _ => w), Pi.single d (z, fun _ => z))
+  have hconst_add : ∀ d w1 z1 w2 z2,
+      constVec d (w1 + w2) (z1 + z2) = constVec d w1 z1 + constVec d w2 z2 := by
+    intro d w1 z1 w2 z2
+    refine Prod.ext (funext fun d' => ?_) (funext fun d' => ?_)
+    · by_cases hd' : d' = d
+      · subst d'; simp only [constVec, Prod.fst_add, Pi.add_apply, Pi.single_eq_same]; rfl
+      · simp [constVec, hd']
+    · by_cases hd' : d' = d
+      · subst d'; simp only [constVec, Prod.snd_add, Pi.add_apply, Pi.single_eq_same]; rfl
+      · simp [constVec, hd']
+  have hconst_smul : ∀ d (c : F) w z,
+      constVec d (algebraMap F E c * w) (algebraMap F E c * z) = c • constVec d w z := by
+    intro d c w z
+    refine Prod.ext (funext fun d' => ?_) (funext fun d' => ?_)
+    · by_cases hd' : d' = d
+      · subst d'
+        simp only [constVec, Prod.smul_fst, Pi.smul_apply, Pi.single_eq_same]
+        refine Prod.ext (by simp [Algebra.smul_def]) (funext fun _ => by simp [Algebra.smul_def])
+      · simp [constVec, hd']
+    · by_cases hd' : d' = d
+      · subst d'
+        simp only [constVec, Prod.smul_snd, Pi.smul_apply, Pi.single_eq_same]
+        refine Prod.ext (by simp [Algebra.smul_def]) (funext fun _ => by simp [Algebra.smul_def])
+      · simp [constVec, hd']
 
   have hinter : ∀ d b y (hby : (b, y) ∈ M d),
       ∀ v ∈ Db b ⊓ D'y y,
@@ -437,11 +464,14 @@ theorem simultaneous_hyperplane_cover
     -- Coordinate b at block d gives: x_* - f(x_*) * w + c * w = 0
     have hcoord_b : (x d).1 - algebraMap F E (f (x d).1) * w + algebraMap F E c * w = 0 := by
       have h2 := congrFun (congrArg Prod.snd hd_eq) b
-      dsimp only [LinearMap.coe_mk, AddHom.coe_mk, Prod.snd_add, Pi.add_apply, Prod.smul_snd, Pi.smul_apply] at h2
-      rw [hbd_eq, if_pos rfl, Pi.single_eq_same, hw_eq, Algebra.smul_def] at h2
-      have h2' : (x d).1 - algebraMap F E (f (x d).1) * w + algebraMap F E c * w = 0 := by
-        linear_combination h2
-      exact h2'
+      simp only [LinearMap.coe_mk, AddHom.coe_mk, Prod.snd_add, Pi.add_apply, Prod.smul_snd, Pi.smul_apply] at h2
+      have hif : (if b = hyd.choose then (x d).1 - algebraMap F E (f (x d).1) * (linePair (e d ⟨(hyd.choose, y), hyd.choose_spec⟩)).1
+          else (lam d hyd.choose - lam d b) * (x d).1) = (x d).1 - algebraMap F E (f (x d).1) * w := by
+        rw [if_pos hbd_eq.symm, hw_eq]
+      have hsing : Pi.single hyd.choose (linePair (e d ⟨(hyd.choose, y), hyd.choose_spec⟩)).1 b = w := by
+        rw [hw_eq, hbd_eq, Pi.single_eq_same]
+      rw [hif, hsing, Algebra.smul_def] at h2
+      linear_combination h2
     -- Apply f to hcoord_b to get c = 0
     have hc0 : c = 0 := by
       have hf_eq := congrArg f hcoord_b
@@ -462,16 +492,17 @@ theorem simultaneous_hyperplane_cover
     have hxd2_ne : ∀ i, i ≠ b → (x d).2 i = (x d).1 := by
       intro i hi
       have h2 := congrFun (congrArg Prod.snd hd_eq) i
-      dsimp only [LinearMap.coe_mk, AddHom.coe_mk, Prod.snd_add, Pi.add_apply, Prod.smul_snd,
+      simp only [LinearMap.coe_mk, AddHom.coe_mk, Prod.snd_add, Pi.add_apply, Prod.smul_snd,
         Pi.smul_apply, zero_smul, Pi.zero_apply, add_zero] at h2
-      rw [hbd_eq, if_neg hi] at h2
+      have hne_ch : i ≠ hyd.choose := by rw [hbd_eq]; exact hi
+      rw [if_neg hne_ch, hbd_eq] at h2
       have hdiff : (lam d b - lam d i) * ((x d).1 - (x d).2 i) = 0 := by linear_combination h2
       have hne_lam : lam d b - lam d i ≠ 0 := sub_ne_zero.mpr (fun heq => hi (hlam_inj d heq).symm)
       exact (sub_eq_zero.mp ((mul_eq_zero.mp hdiff).resolve_left hne_lam)).symm
     -- Central coordinate at block d gives (x d).2 b = (x d).1
     have hxd2_b : (x d).2 b = (x d).1 := by
       have h1 := congrArg Prod.fst hd_eq
-      dsimp only [LinearMap.coe_mk, AddHom.coe_mk, Prod.fst_add, Prod.smul_fst, zero_smul, add_zero] at h1
+      simp only [LinearMap.coe_mk, AddHom.coe_mk, Prod.fst_add, Prod.smul_fst, zero_smul, add_zero] at h1
       rw [hbd_eq] at h1
       have hsum0 : ∑ i : B, ((x d).2 i - (x d).1) = 0 := by linear_combination h1
       have hsingle : ∑ i : B, ((x d).2 i - (x d).1) = (x d).2 b - (x d).1 := by
@@ -549,61 +580,28 @@ theorem simultaneous_hyperplane_cover
           exact (mul_eq_zero.mp this).resolve_left hne_lam
     -- Assemble (x, z) = α • constVec d w z0
     refine ⟨α, ?_⟩
-    rw [hz1]
-    ext d'
-    · by_cases hd' : d' = d
-      · subst hd'; simp [constVec, hxd1, Algebra.smul_def]
-      · simp [constVec, hd', hxd'_zero d' hd']
-    · rename_i i
-      by_cases hd' : d' = d
-      · subst hd'; simp [constVec, hxd2 i, Algebra.smul_def]
-      · simp [constVec, hd', hxd'_zero d' hd']
-    · by_cases hd' : d' = d
-      · subst hd'
-        simp only [constVec, Prod.smul_snd, Pi.smul_apply, Pi.single_eq_same, Prod.smul_fst,
-          hxd1, Algebra.smul_def]
-        calc lam d b * (algebraMap F E α * w) = algebraMap F E α * (lam d b * w) := by ring
-          _ = algebraMap F E α * z0 := by rw [hlam_mul_w]
-      · simp [constVec, hd', hxd'_zero d' hd']
-    · rename_i i
-      by_cases hd' : d' = d
-      · subst hd'
-        simp only [constVec, Prod.smul_snd, Pi.smul_apply, Pi.single_eq_same,
-          hxd2 i, Algebra.smul_def]
-        calc lam d b * (algebraMap F E α * w) = algebraMap F E α * (lam d b * w) := by ring
-          _ = algebraMap F E α * z0 := by rw [hlam_mul_w]
-      · simp [constVec, hd', hxd'_zero d' hd']
-
-  have hconst_add : ∀ d w1 z1 w2 z2,
-      constVec d (w1 + w2) (z1 + z2) = constVec d w1 z1 + constVec d w2 z2 := by
-    intro d w1 z1 w2 z2
+    rw [hz1, ← hconst_smul]
     refine Prod.ext (funext fun d' => ?_) (funext fun d' => ?_)
     · by_cases hd' : d' = d
-      · subst hd'; simp only [constVec, Pi.add_apply, Pi.single_eq_same]; rfl
-      · simp [constVec, hd']
+      · subst d'
+        simp only [constVec, Pi.single_eq_same]
+        exact Prod.ext hxd1 (funext hxd2)
+      · simp [constVec, hd', hxd'_zero d' hd']
     · by_cases hd' : d' = d
-      · subst hd'; simp only [constVec, Pi.add_apply, Pi.single_eq_same]; rfl
-      · simp [constVec, hd']
-  have hconst_smul : ∀ d (c : F) w z,
-      constVec d (algebraMap F E c * w) (algebraMap F E c * z) = c • constVec d w z := by
-    intro d c w z
-    refine Prod.ext (funext fun d' => ?_) (funext fun d' => ?_)
-    · by_cases hd' : d' = d
-      · subst hd'
-        simp only [constVec, Prod.smul_fst, Pi.smul_apply, Pi.single_eq_same]
-        refine Prod.ext (by simp [Algebra.smul_def]) (funext fun _ => by simp [Algebra.smul_def])
-      · simp [constVec, hd']
-    · by_cases hd' : d' = d
-      · subst hd'
-        simp only [constVec, Prod.smul_snd, Pi.smul_apply, Pi.single_eq_same]
-        refine Prod.ext (by simp [Algebra.smul_def]) (funext fun _ => by simp [Algebra.smul_def])
-      · simp [constVec, hd']
+      · subst d'
+        simp only [constVec, Pi.single_eq_same]
+        refine Prod.ext ?_ (funext fun i => ?_)
+        · rw [hxd1]; calc lam d b * (algebraMap F E α * w) = algebraMap F E α * (lam d b * w) := by ring
+            _ = algebraMap F E α * z0 := by rw [hlam_mul_w]
+        · rw [hxd2 i]; calc lam d b * (algebraMap F E α * w) = algebraMap F E α * (lam d b * w) := by ring
+            _ = algebraMap F E α * z0 := by rw [hlam_mul_w]
+      · simp [constVec, hd', hxd'_zero d' hd']
 
   -- Finally prove the covering property for every d : D and ϕ : V
   have hcover : ∀ d : D, ∀ ϕ : V, ∃ p ∈ M d, ϕ ∈ P p.1 ⊔ R p.2 := by
     intro d ϕ
-    -- Consider the F-linear map L : F × F →ₗ[F] W sending (u, v) ↦ constVec d (u + θ * v) v
-    let planeMap : (F × F) →ₗ[F] W :=
+    -- Consider the F-linear map L : F × F →ₗ[F] HCW D B E sending (u, v) ↦ constVec d (u + θ * v) v
+    let planeMap : (F × F) →ₗ[F] HCW D B E :=
       { toFun := fun uv => constVec d (algebraMap F E uv.1 + θ * algebraMap F E uv.2) (algebraMap F E uv.2)
         map_add' := fun a b => by
           rw [← hconst_add]
@@ -641,8 +639,10 @@ theorem simultaneous_hyperplane_cover
           simp only [planeMap, linePair, map_mul, map_inv₀, mul_one]
           congr 1
           have hinv : algebraMap F E uv.2 ≠ 0 := (map_ne_zero (algebraMap F E)).mpr hv0
-          field_simp [hinv]
-          ring
+          calc algebraMap F E uv.1 + θ * algebraMap F E uv.2
+              = algebraMap F E uv.2 * θ + algebraMap F E uv.1 * (algebraMap F E uv.2 * (algebraMap F E uv.2)⁻¹) := by
+                  rw [mul_inv_cancel₀ hinv, mul_one]; ring
+            _ = algebraMap F E uv.2 * (θ + algebraMap F E uv.1 * (algebraMap F E uv.2)⁻¹) := by ring
         rw [hpm, map_smul, smul_eq_mul] at hψ0
         exact (mul_eq_zero.mp hψ0).resolve_left hv0
     obtain ⟨o, ho0⟩ := ho_ex

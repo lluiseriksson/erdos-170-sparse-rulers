@@ -251,8 +251,12 @@ lemma exists_good_translate (b : ℕ) (hb : 24 ≤ b)
     have hpair : ∀ (a c : ℕ), a < c → c ≤ 2 → shift (a * k0) y ≥ b - k0 → shift (c * k0) y ≥ b - k0 → False := by
       intro a c hac hc ha_ge hc_ge
       -- shift (a*k0) y ∈ [b - k0, b), adding (c - a)*k0 ∈ {k0, 2*k0} wraps into [0, 2*k0) < b - k0!
-      have hd1 : k0 ≤ (c - a) * k0 := by have : 1 ≤ c - a := by omega; nlinarith
-      have hd2 : (c - a) * k0 ≤ 2 * k0 := by have : c - a ≤ 2 := by omega; nlinarith
+      have hd1 : k0 ≤ (c - a) * k0 := by
+        have : 1 ≤ c - a := by omega
+        nlinarith
+      have hd2 : (c - a) * k0 ≤ 2 * k0 := by
+        have : c - a ≤ 2 := by omega
+        nlinarith
       have hsum : shift (c * k0) y = (shift (a * k0) y + (c - a) * k0) % b := by
         simp only [shift]
         rw [Nat.mod_add_mod]

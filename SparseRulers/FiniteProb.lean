@@ -43,7 +43,7 @@ lemma sum_pi_single_coord (t : Fin k) (f : Fin T → ℝ) :
   rw [Fintype.sum_equiv e (fun ω => f (ω t)) (fun p => f p.1) (fun _ => rfl)]
   rw [Fintype.sum_prod_type]
   simp only [Finset.sum_const, Finset.card_univ, nsmul_eq_mul]
-  rw [← Finset.sum_mul, mul_comm]
+  rw [← Finset.mul_sum]
   congr 1
   rw [Fintype.card_fun, Fintype.card_fin, Fintype.card_subtype_compl, Fintype.card_fin,
       Fintype.card_unique, Nat.cast_pow]
@@ -76,7 +76,7 @@ lemma sum_pi_two_coords {t1 t2 : Fin k} (hne : t1 ≠ t2) (f1 f2 : Fin T → ℝ
   rw [Fintype.sum_equiv e (fun ω => f1 (ω t1) * f2 (ω t2)) (fun p => f1 p.1.1 * f2 p.1.2) (fun _ => rfl)]
   rw [Fintype.sum_prod_type]
   simp only [Finset.sum_const, Finset.card_univ, nsmul_eq_mul]
-  rw [← Finset.sum_mul, Fintype.sum_prod_type]
+  rw [← Finset.mul_sum, Fintype.sum_prod_type]
   have hprod : ∑ x : Fin T, ∑ y : Fin T, f1 x * f2 y = (∑ x : Fin T, f1 x) * (∑ y : Fin T, f2 y) := by
     rw [Finset.sum_mul]
     refine Finset.sum_congr rfl fun x _ => (Finset.mul_sum _ _ _).symm
@@ -109,7 +109,10 @@ lemma sum_sq_sub_mean_le (k T : ℕ) (hT : 1 ≤ T) (A : Finset (Fin T)) :
   have hg_sq_sum : ∑ x : Fin T, (g x) ^ 2 ≤ (A.card : ℝ) := by
     have h1 : ∑ x : Fin T, (g x) ^ 2 = (A.card : ℝ) * (1 - pA) := by
       have hexp : ∀ x : Fin T, (g x) ^ 2 = (if x ∈ A then (1 : ℝ) else 0) - 2 * pA * (if x ∈ A then 1 else 0) + pA ^ 2 := by
-        intro x; by_cases hx : x ∈ A <;> (simp [g, hx]; ring)
+        intro x
+        by_cases hx : x ∈ A
+        · simp [g, hx]; ring
+        · simp [g, hx]
       simp_rw [hexp]
       rw [Finset.sum_add_distrib, Finset.sum_sub_distrib, ← Finset.mul_sum]
       simp only [Finset.sum_ite_mem, Finset.univ_inter, Finset.sum_const, nsmul_eq_mul, mul_one,
