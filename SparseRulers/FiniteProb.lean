@@ -1,6 +1,8 @@
 import Mathlib.Algebra.BigOperators.Group.Finset.Basic
 import Mathlib.Algebra.BigOperators.Ring.Finset
 import Mathlib.Data.Fintype.Pi
+import Mathlib.Data.Fintype.Prod
+import Mathlib.Data.Fintype.BigOperators
 import Mathlib.Data.Real.Basic
 import Mathlib.Tactic.Ring
 import Mathlib.Tactic.Linarith
@@ -28,7 +30,7 @@ variable {k T : ℕ}
 lemma sum_pi_single_coord (t : Fin k) (f : Fin T → ℝ) :
     (∑ ω : Fin k → Fin T, f (ω t)) = (T ^ (k - 1) : ℝ) * (∑ x : Fin T, f x) := by
   classical
-  have hk : 1 ≤ k := Nat.succ_le_of_lt t.2
+  have hk : 1 ≤ k := by have := t.isLt; omega
   -- Bijection (Fin k → Fin T) ≃ Fin T × ({i : Fin k // i ≠ t} → Fin T)
   let e : (Fin k → Fin T) ≃ Fin T × ({i : Fin k // i ≠ t} → Fin T) :=
     { toFun := fun ω => (ω t, fun i => ω i.1)
@@ -65,7 +67,7 @@ lemma sum_pi_two_coords {t1 t2 : Fin k} (hne : t1 ≠ t2) (f1 f2 : Fin T → ℝ
         funext i
         by_cases h1 : i = t1
         · simp [h1]
-        · by_cases h2 : i = t2 <;> simp [h1, h2]
+        · by_cases h2 : i = t2 <;> simp [h1, h2, hne.symm]
       right_inv := fun p => by
         ext
         · simp
@@ -134,7 +136,7 @@ lemma sum_sq_sub_mean_le (k T : ℕ) (hT : 1 ≤ T) (A : Finset (Fin T)) :
       have hsq : ∑ x : Fin T, g x * g x ≤ (A.card : ℝ) := by simpa [sq] using hg_sq_sum
       exact mul_le_mul_of_nonneg_left hsq (by positivity)
     · intro t2 _ hne
-      rw [sum_pi_two_coords hne.symm g g, hg_sum, mul_zero, zero_mul]
+      rw [sum_pi_two_coords hne.symm g g, hg_sum, mul_zero]
     · intro h; exact absurd (Finset.mem_univ t1) h
   calc ∑ t1 : Fin k, ∑ ω : Fin k → Fin T, ∑ t2 : Fin k, g (ω t1) * g (ω t2)
       ≤ ∑ _t1 : Fin k, ((T ^ (k - 1) : ℝ) * (A.card : ℝ)) := Finset.sum_le_sum fun t1 _ => hterm t1
@@ -143,7 +145,7 @@ lemma sum_sq_sub_mean_le (k T : ℕ) (hT : 1 ≤ T) (A : Finset (Fin T)) :
         cases k with
         | zero => simp [μ]
         | succ k' =>
-          simp only [Nat.add_sub_cancel, Nat.cast_pow, pow_succ, μ]
+          simp only [Nat.add_sub_cancel, pow_succ, Nat.cast_mul, Nat.cast_pow, μ]
           field_simp [hT_pos.ne']
 
 /-- Exact sum of ordered collisions `Z_b(ω) * (Z_b(ω) - 1)` over `Ω = Fin k → Fin T`. -/
@@ -170,7 +172,6 @@ lemma sum_collisions_eq (k T : ℕ) (hT : 1 ≤ T) (Ab : Finset (Fin T)) :
         have hsum : ∑ t1 ∈ S, (S.erase t1).card = ∑ _t1 ∈ S, (S.card - 1) :=
           Finset.sum_congr rfl fun t1 ht1 => Finset.card_erase_of_mem ht1
         rw [hsum, Finset.sum_const, smul_eq_mul, mul_tsub, mul_one]
-        exact (Nat.sub_eq_of_eq_add (by omega)).symm
       rw [hcard_off, Nat.cast_sum]
       have hrewrite : ∀ t1 : Fin k,
           ∑ t2 ∈ Finset.univ.erase t1, ind (ω t1) * ind (ω t2) =
@@ -209,8 +210,11 @@ lemma sum_collisions_eq (k T : ℕ) (hT : 1 ≤ T) (Ab : Finset (Fin T)) :
   rcases k with _ | _ | k'
   · simp
   · simp
-  · simp only [Nat.add_sub_cancel, Nat.cast_pow]
-    have hpow : (T : ℝ) ^ (k' + 2) = (T : ℝ) ^ k' * (T : ℝ) ^ 2 := by rw [pow_add]
+  · have hsub2 : k' + 1 + 1 - 2 = k' := by omega
+    have hsub1 : k' + 1 + 1 - 1 = k' + 1 := by omega
+    rw [hsub2, hsub1]
+    simp only [Nat.cast_pow]
+    have hpow : (T : ℝ) ^ (k' + 1 + 1) = (T : ℝ) ^ k' * (T : ℝ) ^ 2 := by rw [pow_add]
     rw [hpow]
     field_simp [hT_pos.ne']
 
@@ -219,7 +223,7 @@ then some `ω` achieves `f ω ≤ c`. -/
 lemma exists_le_of_sum_le {α : Type*} [Fintype α] [Nonempty α] (f : α → ℝ) (c : ℝ)
     (h : (∑ ω : α, f ω) ≤ (Fintype.card α : ℝ) * c) : ∃ ω : α, f ω ≤ c := by
   by_contra hall
-  push_neg at hall
+  push Not at hall
   have hlt : (∑ _ω : α, c) < ∑ ω : α, f ω :=
     Finset.sum_lt_sum_of_nonempty Finset.univ_nonempty (fun ω _ => hall ω)
   simp only [Finset.sum_const, Finset.card_univ, nsmul_eq_mul] at hlt

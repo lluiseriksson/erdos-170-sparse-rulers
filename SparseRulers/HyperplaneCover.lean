@@ -69,14 +69,16 @@ theorem simultaneous_hyperplane_cover
   have hr_pos : 0 < r := by omega
   have hr_ge2 : 2 ≤ r := le_max_left _ _
   let E := GaloisField q r
-  have hE_card : Fintype.card E = q ^ r := GaloisField.card q r hr_pos.ne'
+  letI : Fintype E := Fintype.ofFinite E
+  have hE_card : Fintype.card E = q ^ r := by
+    rw [← Nat.card_eq_fintype_card]; exact GaloisField.card q r hr_pos.ne'
   have hqr_gt : Fintype.card B + q + 2 < q ^ r := by
     have hpow : r < q ^ r := Nat.lt_pow_self (by omega : 1 < q)
     omega
   -- Pick θ ∈ E \ range(algebraMap F E)
   have hθ_ex : ∃ θ : E, θ ∉ Set.range (algebraMap F E) := by
     by_contra h
-    push_neg at h
+    push Not at h
     have hsurj : Function.Surjective (algebraMap F E) := fun x => h x
     have hle : Fintype.card E ≤ Fintype.card F := Fintype.card_le_of_surjective _ hsurj
     rw [hE_card, ZMod.card] at hle
@@ -99,7 +101,7 @@ theorem simultaneous_hyperplane_cover
       apply hθ
       refine ⟨-t, ?_⟩
       rw [map_neg]
-      exact eq_neg_of_add_eq_zero_left (by rw [add_comm]; exact h0) |>.symm
+      exact (eq_neg_of_add_eq_zero_left h0).symm
   let lineSlope (o : Option F) : E := (linePair o).2 / (linePair o).1
   have hlineSlope_inj : Function.Injective lineSlope := by
     intro o1 o2 hEq
@@ -128,35 +130,35 @@ theorem simultaneous_hyperplane_cover
   let lineSlopes : Finset E := Finset.univ.image lineSlope
   have hlineSlopes_card : lineSlopes.card = q + 1 := by
     rw [Finset.card_image_of_injective _ hlineSlope_inj, Finset.card_univ, Fintype.card_option, ZMod.card]
-  -- Pick one reserved slope λ_res ∉ lineSlopes
-  have hres_ex : ∃ λ_res : E, λ_res ∉ lineSlopes := by
+  -- Pick one reserved slope lamRes ∉ lineSlopes
+  have hres_ex : ∃ lamRes : E, lamRes ∉ lineSlopes := by
     have hlt : lineSlopes.card < (Finset.univ : Finset E).card := by
       rw [hlineSlopes_card, Finset.card_univ, hE_card]
       omega
     obtain ⟨x, _, hx⟩ := Finset.exists_mem_notMem_of_card_lt_card hlt
     exact ⟨x, hx⟩
-  obtain ⟨λ_res, hλ_res⟩ := hres_ex
+  obtain ⟨lamRes, hlamRes⟩ := hres_ex
   -- For each d : D, assign a bijection e_d : {p // p ∈ M d} ≃ Option F
   have he_ex : ∀ d : D, Nonempty ({p // p ∈ M d} ≃ Option F) := by
     intro d
     apply Fintype.card_eq.mp
     rw [Fintype.card_coe, hcard d, Fintype.card_option, ZMod.card]
   let e : ∀ d : D, {p // p ∈ M d} ≃ Option F := fun d => Classical.choice (he_ex d)
-  -- For each d : D, build an injective slope map lam d : B → E agreeing with lineSlope on matched b's and avoiding λ_res
+  -- For each d : D, build an injective slope map lam d : B → E agreeing with lineSlope on matched b's and avoiding lamRes
   let matchedB (d : D) : Finset B := (M d).image Prod.fst
   have hlam_ex : ∀ d : D, ∃ lam : B → E,
       Function.Injective lam ∧
-      (∀ b, lam b ≠ λ_res) ∧
+      (∀ b, lam b ≠ lamRes) ∧
       (∀ (b : B) (y : Y) (h : (b, y) ∈ M d), lam b = lineSlope (e d ⟨(b, y), h⟩)) := by
     intro d
-    -- Available unused slopes outside lineSlopes ∪ {λ_res}
-    let avail : Finset E := Finset.univ \ (insert λ_res lineSlopes)
+    -- Available unused slopes outside lineSlopes ∪ {lamRes}
+    let avail : Finset E := Finset.univ \ (insert lamRes lineSlopes)
     let unmatched : Finset B := Finset.univ \ matchedB d
     have hunm_le : unmatched.card ≤ avail.card := by
       have h1 : unmatched.card ≤ Fintype.card B :=
         (Finset.card_le_univ unmatched).trans (by rw [Finset.card_univ])
-      have h2 : (insert λ_res lineSlopes).card = q + 2 := by
-        rw [Finset.card_insert_of_notMem hλ_res, hlineSlopes_card]
+      have h2 : (insert lamRes lineSlopes).card = q + 2 := by
+        rw [Finset.card_insert_of_notMem hlamRes, hlineSlopes_card]
       have h3 : avail.card = q ^ r - (q + 2) := by
         rw [Finset.card_sdiff (Finset.subset_univ _), Finset.card_univ, hE_card, h2]
       omega
@@ -207,7 +209,7 @@ theorem simultaneous_hyperplane_cover
       · obtain ⟨y, hy⟩ := hb
         rw [hlam_matched b y hy]
         intro hEq
-        apply hλ_res
+        apply hlamRes
         rw [← hEq]
         exact Finset.mem_image_of_mem _ (Finset.mem_univ _)
       · have hmem := hlam_unm b hb
@@ -216,7 +218,7 @@ theorem simultaneous_hyperplane_cover
         exact hmem.2 (Or.inl hEq)
   let lam : D → B → E := fun d => (hlam_ex d).choose
   have hlam_inj : ∀ d, Function.Injective (lam d) := fun d => (hlam_ex d).choose_spec.1
-  have hlam_ne_res : ∀ d b, lam d b ≠ λ_res := fun d => (hlam_ex d).choose_spec.2.1
+  have hlam_ne_res : ∀ d b, lam d b ≠ lamRes := fun d => (hlam_ex d).choose_spec.2.1
   have hlam_match : ∀ d b y (h : (b, y) ∈ M d), lam d b = lineSlope (e d ⟨(b, y), h⟩) :=
     fun d => (hlam_ex d).choose_spec.2.2
 
@@ -331,7 +333,7 @@ theorem simultaneous_hyperplane_cover
       (T, (0, Pi.single b w))
     else
       let T : U →ₗ[F] U :=
-        { toFun := fun u => (λ_res * u.1, fun i => λ_res * u.2 i)
+        { toFun := fun u => (lamRes * u.1, fun i => lamRes * u.2 i)
           map_add' := fun u1 u2 => by ext <;> simp [mul_add]
           map_smul' := fun c u => by ext <;> simp [Algebra.smul_def] <;> ring }
       (T, (1, 0))
@@ -531,17 +533,17 @@ theorem simultaneous_hyperplane_cover
           by_cases hi : i = b
           · rw [hi, hx2_b]; rfl
           · rw [hx2_ne i hi]; rfl
-      · -- Unmatched block: λ_res ≠ lam d' b forces x d' = 0 directly
-        have hne_lam : λ_res - lam d' b ≠ 0 := sub_ne_zero.mpr (hlam_ne_res d' b).symm
+      · -- Unmatched block: lamRes ≠ lam d' b forces x d' = 0 directly
+        have hne_lam : lamRes - lam d' b ≠ 0 := sub_ne_zero.mpr (hlam_ne_res d' b).symm
         ext
         · have h1 := congrArg Prod.fst hd'_eq
           dsimp only [LinearMap.coe_mk, AddHom.coe_mk] at h1
-          have : (λ_res - lam d' b) * (x d').1 = 0 := by linear_combination h1
+          have : (lamRes - lam d' b) * (x d').1 = 0 := by linear_combination h1
           exact (mul_eq_zero.mp this).resolve_left hne_lam
         · rename_i i
           have h2 := congrFun (congrArg Prod.snd hd'_eq) i
           dsimp only [LinearMap.coe_mk, AddHom.coe_mk] at h2
-          have : (λ_res - lam d' b) * (x d').2 i = 0 := by linear_combination h2
+          have : (lamRes - lam d' b) * (x d').2 i = 0 := by linear_combination h2
           exact (mul_eq_zero.mp this).resolve_left hne_lam
     -- Assemble (x, z) = α • constVec d w z0
     refine ⟨α, ?_⟩

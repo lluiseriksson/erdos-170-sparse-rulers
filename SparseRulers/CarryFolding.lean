@@ -1,7 +1,6 @@
 import Mathlib.Data.ZMod.Basic
 import Mathlib.Data.Nat.Prime.Basic
 import Mathlib.Data.Nat.Sqrt
-import Mathlib.RingTheory.ZMod.Units
 import Mathlib.GroupTheory.OrderOfElement
 import Mathlib.FieldTheory.Finite.Basic
 import Mathlib.Analysis.SpecialFunctions.Pow.Real
@@ -89,8 +88,7 @@ lemma exists_ruzsa_cyclic_basis (u : ℕ) (hu : u.Prime) (hu3 : 3 ≤ u) :
   -- Primitive root g in (ZMod u)ˣ
   obtain ⟨g, hg⟩ := IsCyclic.exists_generator (α := (ZMod u)ˣ)
   have hord : orderOf g = u - 1 := by
-    rw [orderOf_eq_card_of_forall_mem_zpowers hg, Nat.card_eq_fintype_card, ZMod.card_units_eq_totient,
-      Nat.totient_prime hu]
+    rw [orderOf_eq_card_of_forall_mem_zpowers hg, Nat.card_eq_fintype_card, Fintype.card_units, ZMod.card]
   -- Ruzsa set: {(i, g^i) : 0 ≤ i < u - 1}
   let S_main : Finset (ZMod (u * (u - 1))) :=
     (Finset.range (u - 1)).image (fun i => e.symm ((i : ZMod (u - 1)), ((g ^ i : (ZMod u)ˣ) : ZMod u)))

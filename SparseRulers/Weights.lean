@@ -83,26 +83,45 @@ def S (e i : ℕ) : ℕ :=
 def lhsFast (e i : ℕ) : ℕ := M * (w i + (if idxA ≤ i ∧ i < N then c0 else 0)) + Sfast e i
 def lhs (e i : ℕ) : ℕ := M * (w i + c0 * bIndicator (i : ℤ)) + S e i
 
-def checkRange (P : ℕ → Bool) : ℕ → Bool
+def check20 (P : ℕ → Bool) (base : ℕ) : ℕ → Bool
   | 0 => true
-  | k + 1 => P k && checkRange P k
+  | j + 1 => P (base + j) && check20 P base j
 
-theorem checkRange_ok {P : ℕ → Bool} {n : ℕ} (h : checkRange P n = true) : ∀ k < n, P k = true := by
-  induction n with
+theorem check20_ok {P : ℕ → Bool} {base m : ℕ} (h : check20 P base m = true) :
+    ∀ j < m, P (base + j) = true := by
+  induction m with
+  | zero => intro j hj; omega
+  | succ m ih =>
+    intro j hj
+    simp only [check20, Bool.and_eq_true] at h
+    by_cases hjm : j = m
+    · subst hjm; exact h.1
+    · exact ih h.2 j (by omega)
+
+def checkBlocks (P : ℕ → Bool) : ℕ → Bool
+  | 0 => true
+  | b + 1 => check20 P (20 * b) 20 && checkBlocks P b
+
+theorem checkBlocks_ok {P : ℕ → Bool} {B : ℕ} (h : checkBlocks P B = true) :
+    ∀ k < 20 * B, P k = true := by
+  induction B with
   | zero => intro k hk; omega
-  | succ n ih =>
+  | succ B ih =>
     intro k hk
-    simp only [checkRange, Bool.and_eq_true] at h
-    by_cases hkn : k = n
-    · subst hkn; exact h.1
-    · exact ih h.2 k (by omega)
+    simp only [checkBlocks, Bool.and_eq_true] at h
+    by_cases hlt : k < 20 * B
+    · exact ih h.2 k hlt
+    · have hj : k - 20 * B < 20 := by omega
+      have hk_eq : 20 * B + (k - 20 * B) = k := by omega
+      rw [← hk_eq]
+      exact check20_ok h.1 (k - 20 * B) hj
 
 theorem pref_zero : pref 0 = 0 := by decide
 
 theorem pref_succ : ∀ k < N, pref (k + 1) = pref k + w k := by
-  have h : checkRange (fun k => decide (pref (k + 1) = pref k + w k)) N = true := by decide
+  have h : checkBlocks (fun k => decide (pref (k + 1) = pref k + w k)) 21 = true := by decide
   intro k hk
-  exact of_decide_eq_true (checkRange_ok h k hk)
+  exact of_decide_eq_true (checkBlocks_ok h k (by unfold N at hk; omega))
 
 theorem pref_eq_sum : ∀ k ≤ N, pref k = (Finset.range k).sum w := by
   intro k
@@ -116,14 +135,14 @@ theorem sum_w_eq : (Finset.range N).sum w = sumW := by
   rw [← pref_eq_sum N le_rfl]; decide
 
 theorem w_le_max : ∀ i < N, w i ≤ wMax := by
-  have h : checkRange (fun i => decide (w i ≤ wMax)) N = true := by decide
+  have h : checkBlocks (fun i => decide (w i ≤ wMax)) 21 = true := by decide
   intro i hi
-  exact of_decide_eq_true (checkRange_ok h i hi)
+  exact of_decide_eq_true (checkBlocks_ok h i (by unfold N at hi; omega))
 
 theorem lp_fast_bound : ∀ i < N, ∀ e < 2, minLHS ≤ lhsFast e i := by
-  have h : checkRange (fun i => decide (minLHS ≤ lhsFast 0 i) && decide (minLHS ≤ lhsFast 1 i)) N = true := by decide
+  have h : checkBlocks (fun i => decide (minLHS ≤ lhsFast 0 i) && decide (minLHS ≤ lhsFast 1 i)) 21 = true := by decide
   intro i hi e he
-  have h1 := checkRange_ok h i hi
+  have h1 := checkBlocks_ok h i (by unfold N at hi; omega)
   simp only [Bool.and_eq_true] at h1
   have he01 : e = 0 ∨ e = 1 := by omega
   rcases he01 with rfl | rfl
@@ -151,8 +170,9 @@ theorem S_eq_Sfast (e i : ℕ) : S e i = Sfast e i := by
     refine Finset.sum_congr rfl fun j _ => ?_
     ring
   rw [hsplit]
-  congr 1
-  · have hf : (Finset.range N).sum (fun j => w j * bIndicator ((j : ℤ) + (i : ℤ) + (e : ℤ))) =
+  have h1 : (Finset.range N).sum (fun j => w j * bIndicator ((j : ℤ) + (i : ℤ) + (e : ℤ))) =
+      pref (N - (i + e)) - pref (min (N - (i + e)) (idxA - (i + e))) := by
+    have hf : (Finset.range N).sum (fun j => w j * bIndicator ((j : ℤ) + (i : ℤ) + (e : ℤ))) =
         ((Finset.range (N - (i + e))).filter (fun j => min (N - (i + e)) (idxA - (i + e)) ≤ j)).sum w := by
       rw [Finset.sum_filter]
       have hsub : N - (i + e) ≤ N := Nat.sub_le N (i + e)
@@ -167,7 +187,9 @@ theorem S_eq_Sfast (e i : ℕ) : S e i = Sfast e i := by
         unfold bIndicator
         split_ifs <;> omega
     rw [hf, sum_Ico_eq_pref_sub (Nat.min_le_left _ _) (Nat.sub_le _ _)]
-  · have hf : (Finset.range N).sum (fun j => w j * bIndicator ((j : ℤ) - (i : ℤ) - (e : ℤ))) =
+  have h2 : (Finset.range N).sum (fun j => w j * bIndicator ((j : ℤ) - (i : ℤ) - (e : ℤ))) =
+      pref N - pref (min N (idxA + i + e)) := by
+    have hf : (Finset.range N).sum (fun j => w j * bIndicator ((j : ℤ) - (i : ℤ) - (e : ℤ))) =
         ((Finset.range N).filter (fun j => min N (idxA + i + e) ≤ j)).sum w := by
       rw [Finset.sum_filter]
       refine Finset.sum_congr rfl fun j hj => ?_
@@ -175,14 +197,22 @@ theorem S_eq_Sfast (e i : ℕ) : S e i = Sfast e i := by
       unfold bIndicator
       split_ifs <;> omega
     rw [hf, sum_Ico_eq_pref_sub (Nat.min_le_left _ _) le_rfl]
+  exact congrArg₂ (· + ·) h1 h2
 
 theorem lp_bound : ∀ i < N, ∀ e < 2, minLHS ≤ lhs e i := by
   intro i hi e he
   have h1 := lp_fast_bound i hi e he
   unfold lhs lhsFast at *
   rw [S_eq_Sfast]
-  unfold bIndicator
-  split_ifs <;> omega
+  have hbi : c0 * bIndicator (i : ℤ) = if idxA ≤ i ∧ i < N then c0 else 0 := by
+    unfold bIndicator
+    by_cases hcond : idxA ≤ i ∧ i < N
+    · have hz : (idxA : ℤ) ≤ (i : ℤ) ∧ (i : ℤ) < (N : ℤ) := by omega
+      simp [hcond, hz]
+    · have hz : ¬ ((idxA : ℤ) ≤ (i : ℤ) ∧ (i : ℤ) < (N : ℤ)) := by omega
+      simp [hcond, hz]
+  rw [hbi]
+  exact h1
 
 theorem exact_margin_73_25 :
     25 * (M * scale + (N - idxA) * scale + kTot) ^ 2 < 73 * (2 * N * M * scale ^ 2) := by
