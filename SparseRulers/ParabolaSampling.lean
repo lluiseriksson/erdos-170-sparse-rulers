@@ -32,7 +32,7 @@ section Construction
 open Classical
 
 /-- Parameters for primes `q ≥ 10^40`, `p ≥ 10^40 * q^2`. -/
-def sParam (p : ℕ) : ℕ := p / (M * scale) + 1
+def sParam (p : ℕ) : ℕ := 1 + p / (M * scale)
 def mParam (p : ℕ) : ℕ := scale * sParam p
 def nParam (p : ℕ) : ℕ := N * mParam p
 def ellParam (q : ℕ) : ℕ := q ^ 2
@@ -62,15 +62,15 @@ def isInterior (q p d : ℕ) : Prop :=
 lemma mParam_bounds (p : ℕ) : p ≤ M * mParam p ∧ M * mParam p ≤ p + M * scale := by
   unfold mParam sParam
   have hpos : 0 < M * scale := by decide
-  have h1 : p < (p / (M * scale) + 1) * (M * scale) := by
+  have h1 : p < (1 + p / (M * scale)) * (M * scale) := by
     have := Nat.lt_div_mul_add (a := p) (b := M * scale) hpos
     linarith
   have h2 : (p / (M * scale)) * (M * scale) ≤ p := Nat.div_mul_le_self p (M * scale)
-  have hmul : M * (scale * (p / (M * scale) + 1)) = (p / (M * scale) + 1) * (M * scale) := by ring
+  have hmul : M * (scale * (1 + p / (M * scale))) = (1 + p / (M * scale)) * (M * scale) := by ring
   rw [hmul]
   constructor
   · omega
-  · have : (p / (M * scale) + 1) * (M * scale) = (p / (M * scale)) * (M * scale) + M * scale := by ring
+  · have : (1 + p / (M * scale)) * (M * scale) = (p / (M * scale)) * (M * scale) + M * scale := by ring
     omega
 
 lemma baseline_card_le (p : ℕ) [NeZero p] :
@@ -163,7 +163,7 @@ lemma sum_tWeight_eq (q p : ℕ) [NeZero p] (hell : ellParam q ≤ nParam p) :
           (Finset.range N).sum (fun i => mParam p * w i) := by
         let e : Fin N × Fin (mParam p) ≃ Fin (N * mParam p) := finProdFinEquiv
         have hm_pos : 0 < mParam p := by
-          change 0 < scale * (p / (M * scale) + 1)
+          change 0 < scale * (1 + p / (M * scale))
           unfold scale
           positivity
         rw [← Fin.sum_univ_eq_sum_range, ← Fin.sum_univ_eq_sum_range]
@@ -233,7 +233,7 @@ lemma bin_shift_sum (p d : ℕ) (_hd : d < nParam p) :
   set i := d / m
   set r := d % m
   have hm_pos : 0 < m := by
-    change 0 < scale * (p / (M * scale) + 1)
+    change 0 < scale * (1 + p / (M * scale))
     unfold scale
     positivity
   have hr_lt : r < m := Nat.mod_lt d hm_pos
@@ -430,7 +430,6 @@ private abbrev EupSet (p d : ℕ) [NeZero p] (a : ZMod p) : Finset (ℕ × ZMod 
 private abbrev EdnSet (p d : ℕ) [NeZero p] (a : ZMod p) : Finset (ℕ × ZMod p) :=
   (JdnSet p d).image (fun j => (j, ((j - d : ℕ) : ZMod p) ^ 2 + a))
 
-set_option diagnostics true in
 private lemma eligiblePos_subsets (q p : ℕ) [Fact p.Prime]
     (d : ℕ) (a : ZMod p) (hd_lt_n : d < nParam p) :
     E0Set p d ⊆ eligiblePos p d a ∧
@@ -438,7 +437,7 @@ private lemma eligiblePos_subsets (q p : ℕ) [Fact p.Prime]
     EdnSet p d a ⊆ eligiblePos p d a ∧
     (∀ y ∈ Finset.range (nParam p) ×ˢ (Finset.univ : Finset (ZMod p)), tWeight q p y.1 ≤ rMax q p) := by
   have hm_pos : 0 < mParam p := by
-    change 0 < scale * (p / (M * scale) + 1)
+    change 0 < scale * (1 + p / (M * scale))
     unfold scale
     positivity
   refine ⟨?_, ?_, ?_, ?_⟩
@@ -686,7 +685,7 @@ theorem H_D_lower_bound (q p : ℕ) [Fact p.Prime] (hq : 10 ^ 40 ≤ q) (hp : 10
   have hd_lt_n : d < nParam p := by have := hd.1; omega
   set m := mParam p
   have hm_pos : 0 < m := by
-    change 0 < scale * (p / (M * scale) + 1)
+    change 0 < scale * (1 + p / (M * scale))
     unfold scale
     positivity
   set i := d / m
