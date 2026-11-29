@@ -268,7 +268,9 @@ lemma word_carry_prop (b a : ℕ) (hb : 8 ≤ b) (T G : Finset ℕ)
       have hsub : ((x0 : ℤ) + (b : ℤ) * (evalWord b m xt : ℤ)) - ((y0 : ℤ) + (b : ℤ) * (evalWord b m yt : ℤ))
           = ((x0 : ℤ) - (y0 : ℤ)) + (b : ℤ) * ((evalWord b m xt : ℤ) - (evalWord b m yt : ℤ)) := by ring
       rw [hsub, h0, ht]
-      cases step (d 0) e <;> cases runCarry step m (fun i => d i.succ) (step (d 0) e) <;>
+      set c1 := step (d 0) e
+      set c2 := runCarry step m (fun i => d i.succ) c1
+      cases c1 <;> cases c2 <;>
         simp only [Bool.false_eq_true, ↓reduceIte, mul_zero, sub_zero, add_zero, hpow] <;> ring
   refine ⟨fun r e => runCarry step a (digitsOf b a r) e, ?_, ?_⟩
   · intro r hr e
@@ -349,9 +351,10 @@ theorem lemma3_carry_basis (η : ℝ) (hη : 0 < η) (V0 : ℕ) :
   have hu_delta : Nat.ceil ((10 / δ) ^ 2) + 4 ≤ u := le_trans (le_max_right _ _) hu_ge
   let b := u * (u - 1)
   have hu_sub1 : 99 ≤ u - 1 := by omega
-  have hb_ge24 : 24 ≤ b := by nlinarith
+  have hb_eq : b = u * (u - 1) := rfl
+  have hb_ge24 : 24 ≤ b := by rw [hb_eq]; nlinarith
   have hb_ge : 8 ≤ b := by omega
-  have hb_gt_V0 : V0 < b := by nlinarith
+  have hb_gt_V0 : V0 < b := by rw [hb_eq]; nlinarith
   let v := b ^ a
   have hv_gt_V0 : V0 < v := by
     calc V0 < b := hb_gt_V0
@@ -471,7 +474,7 @@ theorem lemma3_carry_basis (η : ℝ) (hη : 0 < η) (V0 : ℕ) :
     -- Bad = (Finset.range v) \ Good injects into (Fin a → Finset.range b \ G) via digitsOf!
     let Bad := (Finset.range v).filter (fun r => ¬ ∃ i : Fin a, digitsOf b a r i ∈ G)
     have hcard_add : Good.card + Bad.card = v := by
-      have h := Finset.filter_card_add_filter_neg_card_eq_card (s := Finset.range v)
+      have h := Finset.card_filter_add_card_filter_not (s := Finset.range v)
         (p := fun r => ∃ i : Fin a, digitsOf b a r i ∈ G)
       simpa [Good, Bad, Finset.card_range] using h
     have hsub_eq : v - Good.card = Bad.card := by omega

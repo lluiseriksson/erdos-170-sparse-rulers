@@ -319,17 +319,19 @@ theorem simultaneous_hyperplane_cover
             refine Prod.ext ?_ (funext fun i => ?_)
             · change lam d b * (c • u.1) + ∑ i : B, (c • u.2 i - c • u.1) =
                 c • (lam d b * u.1 + ∑ i : B, (u.2 i - u.1))
-              simp only [Algebra.smul_def, mul_add, Finset.mul_sum]
+              simp only [Algebra.smul_def, mul_add]
               congr 1
               · ring
-              · refine Finset.sum_congr rfl fun i _ => by ring
+              · rw [Finset.mul_sum]
+                refine Finset.sum_congr rfl fun i _ => by ring
             · change lam d i * (c • u.2 i) +
                   (if i = b then (c • u.1 - algebraMap F E (f (c • u.1)) * w)
                    else (lam d b - lam d i) * (c • u.1)) =
                 c • (lam d i * u.2 i +
                   if i = b then (u.1 - algebraMap F E (f u.1) * w)
                   else (lam d b - lam d i) * u.1)
-              simp only [LinearMap.map_smul, smul_eq_mul, map_mul, Algebra.smul_def]
+              simp only [LinearMap.map_smul, smul_eq_mul, map_mul]
+              simp only [Algebra.smul_def]
               split_ifs <;> ring }
       (T, (0, Pi.single b w))
     else
