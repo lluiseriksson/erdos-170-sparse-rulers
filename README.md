@@ -48,6 +48,7 @@ Here we:
 - `SparseRulers/SamplingMain.lean` — Deterministic sample extraction, edge-disjoint `(q + 1)`-matchings, and labeled mark set (`σ ≤ 1.70875, δ ≤ 10⁻²⁰`).
 - `SparseRulers/Main.lean` — Iterated folding of `Fin (2*h) → ZMod q`, `ZMod 2`, `ZMod p`, patching, and `SparseRulers.restricted_rulers_73_25`.
 - `CheckAxioms.lean` — Prints the exact axiom dependencies of `SparseRulers.restricted_rulers_73_25`.
+- `paper/main.tex` — Self-contained LaTeX research note documenting the optimal `(R = 7/2, a = 5/4, M = 120)` construction and Lean 4 architecture.
 
 ## Local Verification
 

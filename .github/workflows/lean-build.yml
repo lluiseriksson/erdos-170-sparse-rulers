@@ -21,7 +21,7 @@ jobs:
           curl https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -sSf | sh -s -- -y --default-toolchain none
           echo "$HOME/.elan/bin" >> $GITHUB_PATH
 
-      - name: Verify zero sorry and zero native_decide
+      - name: Verify zero sorry, zero admit, zero native_decide, zero custom axioms
         run: |
           if grep -rnE '\bsorry\b|\badmit\b|\bnative_decide\b|\baxiom\b' SparseRulers/ SparseRulers.lean; then
             echo "ERROR: Forbidden tactic/axiom found!"
@@ -32,39 +32,8 @@ jobs:
       - name: Fetch Mathlib cache
         run: lake exe cache get
 
-      - name: Build SparseRulers modules
-        run: |
-          for mod in SparseRulers.FiniteProb SparseRulers.Weights SparseRulers.CarryFolding SparseRulers.HyperplaneCover SparseRulers.FoldingAndPatching SparseRulers.Patching SparseRulers.ParabolaSampling SparseRulers.SamplingMain SparseRulers.Main SparseRulers; do
-            echo "=== Building $mod ==="
-            set +e
-            timeout 120 lake build "$mod"
-            rc=$?
-            set -e
-            if [ "$rc" -eq 124 ]; then
-              echo "!!! TIMEOUT on $mod — bisecting declarations !!!"
-              f="${mod//./\/}.lean"
-              if [ -f "$f" ]; then
-                set +e
-                for line in $(grep -nE '^(private )?(lemma|theorem) ' "$f" | cut -d: -f1); do
-                  decl=$(sed -n "${line}p" "$f")
-                  echo "--- Testing prefix up to line $((line-1)) (before: $decl) ---"
-                  head -n $((line-1)) "$f" > /tmp/prefix.lean
-                  printf '\nend Construction\nend SparseRulers.ParabolaSampling\n' >> /tmp/prefix.lean
-                  timeout 25 lake env lean /tmp/prefix.lean 2>&1 | tail -n 15
-                  prc=${PIPESTATUS[0]}
-                  echo "    prefix $((line-1)) rc=$prc"
-                  if [ "$prc" -eq 124 ]; then
-                    echo ">>> HANG DETECTED BEFORE LINE $line <<<"
-                    break
-                  fi
-                done
-                set -e
-              fi
-              exit 124
-            elif [ "$rc" -ne 0 ]; then
-              exit "$rc"
-            fi
-          done
+      - name: Build SparseRulers
+        run: lake build
 
       - name: Verify exact axioms of SparseRulers.restricted_rulers_73_25
         run: |
@@ -73,4 +42,5 @@ jobs:
             echo "ERROR: Unexpected axiom detected!"
             exit 1
           fi
+          grep -q "depends on axioms: \[propext, Classical\.choice, Quot\.sound\]" axioms.log
           echo "Axiom check PASSED."
