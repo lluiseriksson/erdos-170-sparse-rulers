@@ -37,26 +37,28 @@ jobs:
           for mod in SparseRulers.FiniteProb SparseRulers.Weights SparseRulers.CarryFolding SparseRulers.HyperplaneCover SparseRulers.FoldingAndPatching SparseRulers.Patching SparseRulers.ParabolaSampling SparseRulers.SamplingMain SparseRulers.Main SparseRulers; do
             echo "=== Building $mod ==="
             set +e
-            timeout 90 lake build "$mod"
+            timeout 45 lake build "$mod"
             rc=$?
             set -e
             if [ "$rc" -eq 124 ]; then
               echo "!!! TIMEOUT on $mod — bisecting declarations !!!"
               f="${mod//./\/}.lean"
               if [ -f "$f" ]; then
-                for line in $(grep -nE '^(private )?(lemma|theorem|def) ' "$f" | cut -d: -f1); do
+                set +e
+                for line in $(grep -nE '^(private )?(lemma|theorem) ' "$f" | cut -d: -f1); do
                   decl=$(sed -n "${line}p" "$f")
                   echo "--- Testing prefix up to line $((line-1)) (before: $decl) ---"
                   head -n $((line-1)) "$f" > /tmp/prefix.lean
-                  echo "end Construction" >> /tmp/prefix.lean || true
-                  timeout 15 lake env lean /tmp/prefix.lean >/dev/null 2>&1
-                  prc=$?
+                  printf '\nend Construction\nend SparseRulers.ParabolaSampling\n' >> /tmp/prefix.lean
+                  timeout 25 lake env lean /tmp/prefix.lean 2>&1 | tail -n 15
+                  prc=${PIPESTATUS[0]}
                   echo "    prefix $((line-1)) rc=$prc"
                   if [ "$prc" -eq 124 ]; then
                     echo ">>> HANG DETECTED BEFORE LINE $line <<<"
                     break
                   fi
                 done
+                set -e
               fi
               exit 124
             elif [ "$rc" -ne 0 ]; then
