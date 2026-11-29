@@ -37,7 +37,7 @@ jobs:
           for mod in SparseRulers.FiniteProb SparseRulers.Weights SparseRulers.CarryFolding SparseRulers.HyperplaneCover SparseRulers.FoldingAndPatching SparseRulers.Patching SparseRulers.ParabolaSampling SparseRulers.SamplingMain SparseRulers.Main SparseRulers; do
             echo "=== Building $mod ==="
             set +e
-            timeout 45 lake build "$mod"
+            timeout 120 lake build "$mod"
             rc=$?
             set -e
             if [ "$rc" -eq 124 ]; then

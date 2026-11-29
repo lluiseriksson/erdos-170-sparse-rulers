@@ -38,7 +38,7 @@ lemma exists_ticket_map (q p : ℕ) [NeZero p] (hell : ellParam q ≤ nParam p) 
   have hcard : Fintype.card sigmaType = totalTickets q p := by
     rw [Fintype.card_sigma]
     simp only [Fintype.card_fin]
-    rw [← Finset.sum_coe_sort dom (fun y => tWeight q p y.1)]
+    rw [Finset.sum_coe_sort dom (fun y => tWeight q p y.1)]
     exact sum_tWeight_eq q p hell
   let e : Fin (totalTickets q p) ≃ sigmaType :=
     (Fintype.equivFinOfCardEq hcard).symm
@@ -57,21 +57,24 @@ lemma exists_ticket_map (q p : ℕ) [NeZero p] (hell : ellParam q ≤ nParam p) 
       rw [e.apply_symm_apply, h1]
   rw [hbij]
   have hfib : (Finset.univ.filter (fun s : sigmaType => s.1 = ⟨y, hy⟩)).card = tWeight q p y.1 := by
-    refine Finset.card_bij (fun s hs => by
-      have h1 : s.1 = ⟨y, hy⟩ := (Finset.mem_filter.mp hs).2
-      exact h1 ▸ s.2 : ∀ s ∈ Finset.univ.filter (fun s : sigmaType => s.1 = ⟨y, hy⟩), Fin (tWeight q p y.1))
-      ?_ ?_ ?_ |> fun h => h.trans (by simp)
-    · intro _ _; exact Finset.mem_univ _
-    · intro s1 hs1 s2 hs2 hEq
-      have h1 : s1.1 = ⟨y, hy⟩ := (Finset.mem_filter.mp hs1).2
-      have h2 : s2.1 = ⟨y, hy⟩ := (Finset.mem_filter.mp hs2).2
-      cases s1 with | mk a1 b1 =>
-      cases s2 with | mk a2 b2 =>
-      dsimp only at h1 h2 hEq
-      subst h1; subst h2
-      congr 1
-    · intro b _
-      exact ⟨⟨⟨y, hy⟩, b⟩, Finset.mem_filter.mpr ⟨Finset.mem_univ _, rfl⟩, rfl⟩
+    have hcard_fin : (Finset.univ.filter (fun s : sigmaType => s.1 = ⟨y, hy⟩)).card =
+        (Finset.univ : Finset (Fin (tWeight q p y.1))).card := by
+      refine Finset.card_bij
+        (fun s hs => Fin.cast (congrArg (fun u : {u // u ∈ dom} => tWeight q p u.1) (Finset.mem_filter.mp hs).2) s.2)
+        ?_ ?_ ?_
+      · intro _ _; exact Finset.mem_univ _
+      · intro s1 hs1 s2 hs2 hEq
+        have h1 : s1.1 = ⟨y, hy⟩ := (Finset.mem_filter.mp hs1).2
+        have h2 : s2.1 = ⟨y, hy⟩ := (Finset.mem_filter.mp hs2).2
+        cases s1 with | mk a1 b1 =>
+        cases s2 with | mk a2 b2 =>
+        dsimp only at h1 h2 hEq
+        subst h1; subst h2
+        congr 1
+        exact Fin.ext (congrArg Fin.val hEq)
+      · intro b _
+        exact ⟨⟨⟨y, hy⟩, b⟩, Finset.mem_filter.mpr ⟨Finset.mem_univ _, rfl⟩, rfl⟩
+    rw [hcard_fin, Finset.card_univ, Fintype.card_fin]
   exact hfib
 
 /-- Arithmetic helper 1: lower bound on expected hits `μ ≥ (5001/5000) * q`. -/
@@ -105,6 +108,7 @@ private lemma sigma_sq_arith {p m s : ℝ} (hp_big : (10 ^ 120 : ℝ) ≤ p)
     nlinarith only [hm_le, hm_big]
   nlinarith only [hsq1, hrhs, hm_big]
 
+set_option maxHeartbeats 800000 in
 /-- **Main Result of Section 2:**
 For primes `q ≥ 10^40` and `p ≥ 10^40 * q^2`, there exists a labeled mark set
 `S ⊆ [n] × (ZMod p × ZMod 2 × (Fin (2 * h) → ZMod q))` with `10^30 ≤ n`, `1 ≤ h`,
@@ -129,7 +133,7 @@ theorem parabola_labeled_set (q p : ℕ) [Fact q.Prime] [Fact p.Prime]
   let ell := ellParam q
   let k := kParam q p
   let T := totalTickets q p
-  have hs_pos : 1 ≤ s := by unfold s sParam; omega
+  have hs_pos : 1 ≤ s := Nat.le_add_right 1 _
   have hm_pos : 1 ≤ m := by
     change 1 ≤ scale * s
     unfold scale
@@ -153,15 +157,15 @@ theorem parabola_labeled_set (q p : ℕ) [Fact q.Prime] [Fact p.Prime]
     unfold n nParam N; omega
   have hT_pos : 1 ≤ T := by
     unfold T totalTickets kTot ellParam
-    have hq2 : 1 ≤ q ^ 2 := Nat.one_le_pow 2 q hq_pos
-    have h1 : 1 ≤ 1524873 * m := by omega
-    have h2 : 1 ≤ 1524873 * m * p := Nat.one_le_mul h1 hp_pos
-    exact Nat.one_le_mul h2 hq2
+    have hq2 : 0 < q ^ 2 := Nat.pow_pos hq_pos
+    have h1 : 0 < 1524873 * m := by omega
+    have h2 : 0 < 1524873 * m * p := Nat.mul_pos h1 hp_pos
+    exact Nat.mul_pos h2 hq2
   have hk_pos : 1 ≤ k := by
-    change 1 ≤ kTot * s * q
+    change 0 < kTot * s * q
     unfold kTot
-    have h1 : 1 ≤ 1524873 * s := by omega
-    exact Nat.one_le_mul h1 hq_pos
+    have h1 : 0 < 1524873 * s := by omega
+    exact Nat.mul_pos h1 hq_pos
   have hT_r_pos : (0 : ℝ) < (T : ℝ) := by positivity
   have hq_r_pos : (0 : ℝ) < (q : ℝ) := by positivity
   have hp_r_pos : (0 : ℝ) < (p : ℝ) := by positivity
