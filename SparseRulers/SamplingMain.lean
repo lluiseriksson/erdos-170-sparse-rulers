@@ -356,7 +356,8 @@ private lemma per_target_fail_bound (q p : ℕ) [Fact q.Prime] [Fact p.Prime]
     intro ω
     have hZ_sum : Z ω = ∑ b ∈ baseline p, (Zb b ω : ℝ) := by
       have h1 : Z ω = ((Finset.univ.filter (fun i : Fin (kParam q p) => ω i ∈ AD q p posOf D)).card : ℝ) := by
-        simp only [Z, Finset.sum_boole]
+        unfold Z
+        rw [Finset.sum_ite, Finset.sum_const_zero, add_zero, Finset.sum_const, nsmul_eq_mul, mul_one]
       rw [h1]
       have hpart : Finset.univ.filter (fun i : Fin (kParam q p) => ω i ∈ AD q p posOf D) =
           (baseline p).biUnion (fun b => Finset.univ.filter (fun i : Fin (kParam q p) => ω i ∈ AbD q p posOf D b)) := by
@@ -377,8 +378,8 @@ private lemma per_target_fail_bound (q p : ℕ) [Fact q.Prime] [Fact p.Prime]
     rw [hZ_sum]
     have hdist_sum : ((distinctB q p posOf D ω).card : ℝ) =
         ∑ b ∈ baseline p, if 1 ≤ Zb b ω then (1 : ℝ) else 0 := by
-      rw [Finset.sum_boole]
-      congr 1
+      rw [Finset.sum_ite, Finset.sum_const_zero, add_zero, Finset.sum_const, nsmul_eq_mul, mul_one]
+      congr 1; congr 1
       ext b
       simp only [distinctB, Zb, Finset.mem_filter, Finset.card_pos, Finset.Nonempty]
       constructor
@@ -576,8 +577,8 @@ private lemma omitted_targets_bound (q p : ℕ) [Fact q.Prime] [Fact p.Prime]
       ((intTargets q p).card : ℝ) * ((10000400000 : ℝ) / (q : ℝ)) := by
     have heq : ((intTargets q p \ Dgood).card : ℝ) =
         ∑ D ∈ intTargets q p, if (distinctB q p posOf D ω).card ≤ q then (1 : ℝ) else 0 := by
-      rw [Finset.sum_boole]
-      congr 1; ext D; simp [Dgood]
+      rw [Finset.sum_ite, Finset.sum_const_zero, add_zero, Finset.sum_const, nsmul_eq_mul, mul_one]
+      congr 1; congr 1; ext D; simp [Dgood]
     rw [heq]; exact hω
   have hbad_le : ((allTargets p \ Dgood).card : ℝ) ≤
       ((nParam p : ℝ) * (p : ℝ)) / ((10 ^ 20 : ℕ) : ℝ) := by
@@ -812,7 +813,10 @@ theorem parabola_labeled_set (q p : ℕ) [Fact q.Prime] [Fact p.Prime]
         ⟨Finset.mem_product.mpr ⟨Finset.mem_range.mpr hd, Finset.mem_univ _⟩, hng⟩)
     let v_target : V := eV.symm vec
     have hD_int : isInterior q p d := (Finset.mem_filter.mp (hDgood_sub (d, a) hDgood).1).2
-    have hb2_cases : b2 = 0 ∨ b2 = 1 := by fin_cases b2 <;> decide
+    have hb2_cases : b2 = 0 ∨ b2 = 1 := by
+      fin_cases b2
+      · left; rfl
+      · right; rfl
     rcases hb2_cases with rfl | rfl
     · -- Even target (b2 = 0)
       have hq1 : 1 ≤ q := (Fact.out : q.Prime).one_le
