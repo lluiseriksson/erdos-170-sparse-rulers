@@ -30,7 +30,6 @@ namespace SparseRulers.ParabolaSampling
 section Construction
 
 open Classical
-set_option maxRecDepth 2000
 
 /-- Parameters for primes `q ≥ 10^40`, `p ≥ 10^40 * q^2`. -/
 def sParam (p : ℕ) : ℕ := p / (M * scale) + 1
@@ -225,7 +224,7 @@ lemma card_residue_lt_n_le_five (p : ℕ) (hp : 10 ^ 10 ≤ p) (r0 : ZMod p) :
 /-- Exact bin-shift sum identity for Section 2.1:
 For `d = i * m + r` (`0 ≤ r < m`), shifting bins `[0, N)` by `+d` and `-d` yields
 `(m - r) * S 0 i + r * S 1 i`. -/
-lemma bin_shift_sum (p d : ℕ) (hd : d < nParam p) :
+lemma bin_shift_sum (p d : ℕ) (_hd : d < nParam p) :
     (Finset.range (nParam p)).sum (fun j =>
       w (j / mParam p) * ((if idxA * mParam p ≤ j + d ∧ j + d < nParam p then 1 else 0) +
                    (if idxA * mParam p + d ≤ j then 1 else 0))) =
@@ -431,8 +430,7 @@ private abbrev EupSet (p d : ℕ) [NeZero p] (a : ZMod p) : Finset (ℕ × ZMod 
 private abbrev EdnSet (p d : ℕ) [NeZero p] (a : ZMod p) : Finset (ℕ × ZMod p) :=
   (JdnSet p d).image (fun j => (j, ((j - d : ℕ) : ZMod p) ^ 2 + a))
 
-/-- Helper 1 for `H_D_lower_bound`: inclusion-exclusion and overlap bound `≤ 8 * rMax` for
-the three explicit eligible subsets `E0Set`, `EupSet`, `EdnSet`. -/
+set_option diagnostics true in
 private lemma eligiblePos_IE_overlap (q p : ℕ) [Fact p.Prime]
     (hp10 : 10 ^ 10 ≤ p) (d : ℕ) (a : ZMod p) (hd_lt_n : d < nParam p) (hd_ndvd : ¬ (p ∣ d)) :
     (E0Set p d).sum (fun y => tWeight q p y.1) +
@@ -583,8 +581,7 @@ private lemma eligiblePos_IE_overlap (q p : ℕ) [Fact p.Prime]
     (hbnd _ (Finset.inter_subset_left.trans hEup_sub)).trans (Nat.mul_le_mul_right _ hI3)
   omega
 
-/-- Helper 2 for `H_D_lower_bound`: lower bound on `(EupSet p d a).sum + (EdnSet p d a).sum`
-in terms of `S 0 i`, `S 1 i`, and the extra-weight indicator `bIndicator i`. -/
+set_option diagnostics true in
 private lemma Eup_Edn_sum_lower (q p : ℕ) [NeZero p] (d : ℕ) (a : ZMod p)
     (hd_le : d + ellParam q ≤ nParam p) (hd_lt_n : d < nParam p) :
     extraCoeff * mParam p * ellParam q * bIndicator ((d / mParam p : ℕ) : ℤ) +
