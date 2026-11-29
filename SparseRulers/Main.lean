@@ -82,12 +82,7 @@ private def peelVecEquiv (G' : Type*) [AddCommGroup G'] (m q : ℕ) :
     G' × (Fin (m + 1) → ZMod q) ≃+ (G' × (Fin m → ZMod q)) × ZMod q where
   toFun p := ((p.1, fun i => p.2 i.succ), p.2 0)
   invFun p := (p.1.1, Fin.cons p.2 p.1.2)
-  left_inv p := by
-    ext
-    · rfl
-    · refine Fin.cases ?_ ?_ ‹_›
-      · simp
-      · intro i; simp
+  left_inv p := Prod.ext rfl (funext fun i => Fin.cases (by simp) (fun j => by simp) i)
   right_inv p := by
     ext
     · rfl
@@ -100,11 +95,11 @@ private def peelVecEquiv (G' : Type*) [AddCommGroup G'] (m q : ℕ) :
 private theorem fold_vec_zmod
     (q : ℕ) [NeZero q] (hq : 2 ≤ q) :
     ∀ (m : ℕ) {G' : Type*} [AddCommGroup G'] [Fintype G'] [DecidableEq G']
-      (n : ℕ) (hn : 2 ≤ n)
-      (S E : Finset (ℕ × (G' × (Fin m → ZMod q))))
-      (hS_lt : ∀ x ∈ S, x.1 < n)
-      (hE_cov : ∀ d < n, ∀ g : G' × (Fin m → ZMod q), (d, g) ∉ E → IsMeasured S d g)
-      (η : ℝ) (hη : 0 < η),
+      (n : ℕ), 2 ≤ n →
+      ∀ (S E : Finset (ℕ × (G' × (Fin m → ZMod q)))),
+      (∀ x ∈ S, x.1 < n) →
+      (∀ d < n, ∀ g : G' × (Fin m → ZMod q), (d, g) ∉ E → IsMeasured S d g) →
+      ∀ (η : ℝ), 0 < η →
     ∃ (n' : ℕ) (S' E' : Finset (ℕ × G')),
       2 ^ m * n ≤ n' ∧
       (∀ x ∈ S', x.1 < n') ∧
@@ -309,7 +304,8 @@ theorem restricted_rulers_73_25 :
     rw [hE2uc, hG2uc] at hδ3
     have hδ0' : (E0.card : ℝ) / ((n0 : ℝ) * (Fintype.card (ZMod p × ZMod 2 × (Fin (2 * h) → ZMod q)) : ℝ)) ≤
         1 / (10 : ℝ) ^ 20 := by
-      simpa using hδ0
+      have hpow20 : ((10 ^ 20 : ℕ) : ℝ) = (10 : ℝ) ^ 20 := by norm_num
+      rwa [hpow20] at hδ0
     have hn0_r : (10 : ℝ) ^ 30 ≤ (n0 : ℝ) := by exact_mod_cast hn0_ge
     have hn1_r : (10 : ℝ) ^ 30 ≤ (n1 : ℝ) := by exact_mod_cast le_trans hn0_ge hn1_ge_n0
     have hn2_r : (10 : ℝ) ^ 30 ≤ (n2 : ℝ) := by exact_mod_cast le_trans hn0_ge hn2_ge_n0
