@@ -121,11 +121,8 @@ theorem parabola_labeled_set (q p : ℕ) [Fact q.Prime] [Fact p.Prime]
         (170875 : ℝ) / 100000) ∧
       ((E.card : ℝ) / ((n : ℝ) * (Fintype.card (ZMod p × ZMod 2 × (Fin (2 * h) → ZMod q)) : ℝ)) ≤
         (1 : ℝ) / (10 ^ 20 : ℕ)) := by
-  classical
   have hq_pos : 0 < q := (Fact.out : q.Prime).pos
   have hp_pos : 0 < p := (Fact.out : p.Prime).pos
-  haveI : NeZero q := ⟨hq_pos.ne'⟩
-  haveI : NeZero p := ⟨hp_pos.ne'⟩
   let s := sParam p
   let m := mParam p
   let n := nParam p

@@ -185,8 +185,6 @@ theorem restricted_rulers_73_25 :
   obtain ⟨p, hp_ge, hp_prime⟩ := Nat.exists_infinite_primes (10 ^ 40 * q ^ 2)
   haveI : Fact q.Prime := ⟨hq_prime⟩
   haveI : Fact p.Prime := ⟨hp_prime⟩
-  haveI : NeZero q := ⟨hq_prime.ne_zero⟩
-  haveI : NeZero p := ⟨hp_prime.ne_zero⟩
   -- Step 2: Obtain the labeled parabola + hyperplane-cover set from Section 2
   obtain ⟨n0, h, S0, E0, hn0_ge, hh_pos, hS0_lt, hE0_cov, hσ0, hδ0⟩ :=
     parabola_labeled_set q p hq_ge hp_ge
