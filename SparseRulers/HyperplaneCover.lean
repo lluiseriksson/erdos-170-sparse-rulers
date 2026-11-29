@@ -181,7 +181,7 @@ theorem simultaneous_hyperplane_cover
       have hex : ∃ y', (b, y') ∈ M d := ⟨y, h⟩
       simp only [lam, dif_pos hex]
       have hy : hex.choose = y := hright d b hex.choose y hex.choose_spec h
-      congr 1; ext <;> simp [hy]
+      congr 1; ext; simp [hy]
     have hlam_unm : ∀ b, ¬ (∃ y, (b, y) ∈ M d) → lam b ∈ avail := by
       intro b hb
       simp only [lam, dif_neg hb]

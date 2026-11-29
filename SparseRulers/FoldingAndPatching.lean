@@ -262,7 +262,8 @@ lemma word_carry_prop (b a : ℕ) (hb : 8 ≤ b) (T G : Finset ℕ)
       have hdc : (evalWord b (m + 1) d : ℤ) = (d 0 : ℤ) + (b : ℤ) * (evalWord b m (fun i => d i.succ) : ℤ) :=
         heval_cons d
       rw [hxc, hyc, hdc]
-      simp only [runCarry]
+      have hrc_unfold : runCarry step (m + 1) d e = runCarry step m (fun i => d i.succ) (step (d 0) e) := rfl
+      rw [hrc_unfold]
       have hpow : ((b ^ (m + 1) : ℕ) : ℤ) = (b : ℤ) * ((b ^ m : ℕ) : ℤ) := by
         rw [pow_succ']; push_cast; ring
       have hsub : ((x0 : ℤ) + (b : ℤ) * (evalWord b m xt : ℤ)) - ((y0 : ℤ) + (b : ℤ) * (evalWord b m yt : ℤ))
@@ -270,8 +271,7 @@ lemma word_carry_prop (b a : ℕ) (hb : 8 ≤ b) (T G : Finset ℕ)
       rw [hsub, h0, ht]
       set c1 := step (d 0) e
       set c2 := runCarry step m (fun i => d i.succ) c1
-      cases c1 <;> cases c2 <;>
-        simp only [Bool.false_eq_true, ↓reduceIte, mul_zero, sub_zero, add_zero, hpow] <;> ring
+      cases c1 <;> cases c2 <;> simp [hpow] <;> ring
   refine ⟨fun r e => runCarry step a (digitsOf b a r) e, ?_, ?_⟩
   · intro r hr e
     obtain ⟨x, hx, y, hy, hEq⟩ := hrun_rep a (digitsOf b a r) (digitsOf_lt b a r (by omega)) e

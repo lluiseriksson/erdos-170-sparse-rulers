@@ -25,7 +25,7 @@ namespace SparseRulers.SamplingMain
 
 /-- Existence of a ticket-assignment function `posOfTicket : Fin T → ℕ × ZMod p`
 whose fiber over each `y ∈ [n] × ZMod p` has size `tWeight q p y.1`. -/
-lemma exists_ticket_map (q p : ℕ) (hell : ellParam q ≤ nParam p) :
+lemma exists_ticket_map (q p : ℕ) [NeZero p] (hell : ellParam q ≤ nParam p) :
     ∃ posOf : Fin (totalTickets q p) → ℕ × ZMod p,
       (∀ t, posOf t ∈ Finset.range (nParam p) ×ˢ (Finset.univ : Finset (ZMod p))) ∧
       ∀ y ∈ Finset.range (nParam p) ×ˢ (Finset.univ : Finset (ZMod p)),
